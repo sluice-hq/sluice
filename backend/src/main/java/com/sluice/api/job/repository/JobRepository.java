@@ -64,6 +64,17 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
             @org.springframework.data.repository.query.Param("updatedAt") java.time.Instant updatedAt,
             @org.springframework.data.repository.query.Param("newStatus") com.sluice.api.job.domain.JobStatus newStatus);
 
+    /** Lightweight read of committed statuses for the SSE poller; avoids loading whole Job rows. */
+    @org.springframework.data.jpa.repository.Query("select j.id as id, j.status as status from Job j where j.id in :ids")
+    java.util.List<JobStatusView> findStatusesByIdIn(
+            @org.springframework.data.repository.query.Param("ids") java.util.Collection<UUID> ids);
+
+    interface JobStatusView {
+        UUID getId();
+
+        com.sluice.api.job.domain.JobStatus getStatus();
+    }
+
     java.util.List<Job> findByStatusAndNextRetryAtBeforeOrderByNextRetryAtAsc(
             com.sluice.api.job.domain.JobStatus status, java.time.Instant nextRetryAt,
             org.springframework.data.domain.Pageable pageable);

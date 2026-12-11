@@ -170,6 +170,6 @@ public class Job {
     public void setWebhookEndpointId(UUID webhookEndpointId) { this.webhookEndpointId = webhookEndpointId; }
 
     public boolean isTerminal() {
-        return status == JobStatus.COMPLETED || status == JobStatus.FAILED || status == JobStatus.REVIEW_REQUIRED;
+        return status != null && status.isTerminal();
     }
 }

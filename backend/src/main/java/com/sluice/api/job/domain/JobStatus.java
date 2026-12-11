@@ -6,5 +6,10 @@ public enum JobStatus {
     RETRY_WAIT,
     REVIEW_REQUIRED,
     COMPLETED,
-    FAILED
+    FAILED;
+
+    /** Terminal statuses end a run's event stream: no further transitions are reported. */
+    public boolean isTerminal() {
+        return this == COMPLETED || this == FAILED || this == REVIEW_REQUIRED;
+    }
 }

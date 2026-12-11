@@ -2,11 +2,11 @@ package com.sluice.api.asset.service;
 
 import com.sluice.api.config.MediaSafetyException;
 import com.sluice.api.pipeline.MediaResource;
+import com.sluice.api.pipeline.image.ImageProcessingGuard;
 import com.sluice.api.storage.StorageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-import javax.imageio.ImageIO;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
@@ -17,9 +17,11 @@ public class MediaContentVerifier {
     private static final int HEADER_LIMIT = 4096;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/gif");
     private final StorageService storage;
+    private final ImageProcessingGuard imageGuard;
 
-    public MediaContentVerifier(StorageService storage) {
+    public MediaContentVerifier(StorageService storage, ImageProcessingGuard imageGuard) {
         this.storage = storage;
+        this.imageGuard = imageGuard;
     }
 
     public void verify(String storageUrl, String declaredContentType) {
@@ -37,7 +39,13 @@ public class MediaContentVerifier {
         }
         try (InputStream input = resource.getInputStream()) {
             if (IMAGE_TYPES.contains(contentType)) {
-                if (ImageIO.read(input) == null) throw unsupported("Uploaded image could not be decoded");
+                try {
+                    imageGuard.inspect(input);
+                } catch (ImageProcessingGuard.ImageLimitExceededException exception) {
+                    throw unsupported("Uploaded image dimensions exceed the configured safety limits");
+                } catch (IllegalArgumentException exception) {
+                    throw unsupported("Uploaded image could not be decoded");
+                }
             } else {
                 byte[] header = input.readNBytes(HEADER_LIMIT);
                 boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);

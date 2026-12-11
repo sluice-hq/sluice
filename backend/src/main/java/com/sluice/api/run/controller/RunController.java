@@ -95,7 +95,9 @@ public class RunController {
     @GetMapping(value = "/{id}/events", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(@PathVariable UUID id,
                                               @AuthenticationPrincipal ProjectContext context) {
-        if (runs.get(id, context).isEmpty()) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(events.subscribeToJobEvents(id));
+        return runs.get(id, context)
+                .map(run -> ResponseEntity.ok(
+                        events.subscribeToJobEvents(id, com.sluice.api.job.domain.JobStatus.valueOf(run.status()))))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

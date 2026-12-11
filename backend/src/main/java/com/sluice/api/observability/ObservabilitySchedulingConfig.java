@@ -29,6 +29,12 @@ public class ObservabilitySchedulingConfig {
         return scheduler("dependency-health-");
     }
 
+    /** Dedicated thread so the frequent, light run-status poll never queues behind the shared timer tasks. */
+    @Bean(name = "jobEventTaskScheduler")
+    ThreadPoolTaskScheduler jobEventTaskScheduler() {
+        return scheduler("job-events-");
+    }
+
     private ThreadPoolTaskScheduler scheduler(String threadPrefix) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(1);

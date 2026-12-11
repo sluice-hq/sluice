@@ -63,14 +63,17 @@ class RunControllerTest {
         ProjectContext context = new ProjectContext(UUID.randomUUID(), null, true);
         RunService runs = mock(RunService.class);
         JobEventService events = mock(JobEventService.class);
-        when(runs.get(runId, context)).thenReturn(Optional.of(mock(RunResponse.class)));
+        Instant now = Instant.now();
+        when(runs.get(runId, context)).thenReturn(Optional.of(new RunResponse(runId, "RUNNING",
+                new RunResponse.PipelineReference("product-images", 3), UUID.randomUUID(), List.of(), List.of(),
+                now, now)));
         SseEmitter emitter = new SseEmitter();
-        when(events.subscribeToJobEvents(runId)).thenReturn(emitter);
+        when(events.subscribeToJobEvents(runId, JobStatus.RUNNING)).thenReturn(emitter);
 
         var result = new RunController(runs, events).events(runId, context);
 
         assertEquals(200, result.getStatusCode().value());
-        verify(events).subscribeToJobEvents(runId);
+        verify(events).subscribeToJobEvents(runId, JobStatus.RUNNING);
     }
 
     @Test
