@@ -25,6 +25,7 @@ locals {
     storage           = "${azurerm_key_vault.main.vault_uri}secrets/${var.storage_connection_string_secret_name}"
     jwt               = "${azurerm_key_vault.main.vault_uri}secrets/${var.jwt_secret_name}"
     audit_pepper      = "${azurerm_key_vault.main.vault_uri}secrets/${var.auth_audit_pepper_secret_name}"
+    proxy_token       = "${azurerm_key_vault.main.vault_uri}secrets/${var.proxy_token_secret_name}"
     content_safety    = "${azurerm_key_vault.main.vault_uri}secrets/${var.content_safety_key_secret_name}"
     email             = "${azurerm_key_vault.main.vault_uri}secrets/${var.email_key_secret_name}"
   }

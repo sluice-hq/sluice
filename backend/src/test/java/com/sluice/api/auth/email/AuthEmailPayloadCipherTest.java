@@ -1,7 +1,10 @@
 package com.sluice.api.auth.email;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sluice.api.webhook.crypto.CryptoUnavailableException;
+import com.sluice.api.webhook.crypto.DataKeyWrapper;
 import com.sluice.api.webhook.crypto.LocalDataKeyWrapper;
+import com.sluice.api.webhook.crypto.WebhookSecretException;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -26,5 +29,28 @@ class AuthEmailPayloadCipherTest {
         assertThrows(IllegalStateException.class, () -> cipher.decrypt(UUID.randomUUID(), envelope));
         envelope.payload()[0] ^= 1;
         assertThrows(IllegalStateException.class, () -> cipher.decrypt(id, envelope));
+    }
+
+    @Test
+    void keyProviderFailureSurfacesAsCryptoUnavailableWithoutCauseOrPayload() {
+        DataKeyWrapper unavailable = new DataKeyWrapper() {
+            @Override public WrappedDataKey wrap(byte[] dataKey) {
+                throw new WebhookSecretException("vault outage for https://vault.example/keys/kek-id");
+            }
+            @Override public byte[] unwrap(String keyId, byte[] wrappedDataKey) {
+                throw new WebhookSecretException("vault outage");
+            }
+        };
+        var email = new AuthEmailProvider.AuthEmail(AuthEmailProvider.Kind.EMAIL_VERIFICATION,
+                "private@example.com", "Verify", "https://example.com/verify?token=raw-secret", "raw-secret", Instant.now());
+
+        CryptoUnavailableException failure = assertThrows(CryptoUnavailableException.class,
+                () -> new AuthEmailPayloadCipher(unavailable, new ObjectMapper().findAndRegisterModules())
+                        .encrypt(UUID.randomUUID(), email));
+
+        assertNull(failure.getCause());
+        assertFalse(failure.getMessage().contains("private@example.com"));
+        assertFalse(failure.getMessage().contains("raw-secret"));
+        assertFalse(failure.getMessage().contains("kek-id"));
     }
 }

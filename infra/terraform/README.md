@@ -65,6 +65,7 @@ Do not run `terraform apply` until an Azure subscription, supported region, quot
    - `storage-connection-string`
    - `jwt-signing-secret`
    - `auth-audit-pepper`
+   - `proxy-token` (random, shared by the API and dashboard; the dashboard identity may read only this secret)
    - `communication-email-access-key` (after provisioning ACS Email)
    - `content-safety-api-key` (after provisioning Content Safety)
 

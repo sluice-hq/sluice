@@ -19,6 +19,7 @@ import com.sluice.api.idempotency.service.IdempotencyConflictException;
 import com.sluice.api.config.MediaSafetyException;
 import com.sluice.api.auth.service.AuthRateLimitException;
 import com.sluice.api.auth.service.InvalidAuthTokenException;
+import com.sluice.api.webhook.crypto.CryptoUnavailableException;
 import org.springframework.http.ResponseEntity;
 
 @RestControllerAdvice
@@ -59,7 +60,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ProblemDetail handleIllegalState(IllegalStateException exc) {
+        // Messages thrown as IllegalStateException are static or carry only identifiers, never emails or secrets.
+        log.warn("Request conflicts with current state: {}: {}", exc.getClass().getName(), exc.getMessage());
         return problem(HttpStatus.CONFLICT, "The request conflicts with the current resource state.", "invalid_state");
+    }
+
+    @ExceptionHandler(CryptoUnavailableException.class)
+    public ProblemDetail handleCryptoUnavailable(CryptoUnavailableException exc) {
+        // Class only: neither the message nor a cause is logged, so key identifiers and payloads cannot leak.
+        log.error("Cryptographic dependency unavailable: {}", exc.getClass().getName());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE,
+                "A required service is temporarily unavailable. Please try again shortly.", "dependency_unavailable");
     }
 
     @ExceptionHandler(IdempotencyConflictException.class)

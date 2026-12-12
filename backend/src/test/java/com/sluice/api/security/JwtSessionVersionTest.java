@@ -45,7 +45,7 @@ class JwtSessionVersionTest {
         UserRepository users = mock(UserRepository.class);
         when(users.findById(userId)).thenReturn(Optional.of(user));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
-                jwt, mock(ProjectMemberRepository.class), users);
+                jwt, mock(ProjectMemberRepository.class), users, false);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + jwt.generateToken(userId, 0));
 
@@ -61,7 +61,7 @@ class JwtSessionVersionTest {
         UserRepository users = mock(UserRepository.class);
         when(users.findById(userId)).thenReturn(Optional.of(user));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
-                jwt, mock(ProjectMemberRepository.class), users);
+                jwt, mock(ProjectMemberRepository.class), users, false);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + jwt.generateToken(userId, 0));
 

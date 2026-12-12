@@ -2,6 +2,7 @@ package com.sluice.api.auth.email;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sluice.api.runtime.ConditionalOnApiRuntime;
+import com.sluice.api.webhook.crypto.CryptoUnavailableException;
 import com.sluice.api.webhook.crypto.DataKeyWrapper;
 import org.springframework.stereotype.Component;
 
@@ -41,7 +42,9 @@ public class AuthEmailPayloadCipher {
             DataKeyWrapper.WrappedDataKey wrapped = wrapper.wrap(key);
             return new Envelope(payload, nonce, wrapped.ciphertext(), wrapped.keyId());
         } catch (Exception exception) {
-            throw new IllegalStateException("Could not encrypt authentication email");
+            // Runs inline in signup, so a key-provider outage must surface as a dependency failure rather than a
+            // state conflict. Serializer/provider exceptions can include message content; never retain them.
+            throw new CryptoUnavailableException("Could not encrypt authentication email");
         } finally {
             Arrays.fill(key, (byte) 0);
             if (plaintext != null) Arrays.fill(plaintext, (byte) 0);

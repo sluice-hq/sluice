@@ -238,6 +238,12 @@ variable "auth_audit_pepper_secret_name" {
   default     = "auth-audit-pepper"
 }
 
+variable "proxy_token_secret_name" {
+  description = "Existing Key Vault secret containing the random token the dashboard presents so the API trusts the browser address it forwards."
+  type        = string
+  default     = "proxy-token"
+}
+
 variable "enable_hosted_providers" {
   description = "Provision real Content Safety and ACS Email. Required before enabling application revisions; never substitutes simulated providers."
   type        = bool

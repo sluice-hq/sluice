@@ -47,7 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [sessionError, setSessionError] = useState('');
   const [sessionMessage, setSessionMessage] = useState('');
   const publicRoute = publicRoutes.has(pathname);
-  const { data: session, isLoading, isError } = useQuery<Session>({
+  const { data: session, isLoading, isFetching, isError } = useQuery<Session>({
     queryKey: ['session'],
     queryFn: async () => {
       const response = await fetch('/api/session', { cache: 'no-store' });
@@ -56,12 +56,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     },
     enabled: !publicRoute,
     retry: false,
-    staleTime: 30_000,
+    // While verification is pending, always re-read the session on return so a just-verified user is not bounced
+    // back to /verify-email by a cached "required" answer.
+    staleTime: (query) => (query.state.data?.emailVerificationRequired ? 0 : 30_000),
   });
+  // Act only on a settled answer; a refetch of a cached "required" session may be about to say otherwise.
+  const verificationRequired = Boolean(session?.emailVerificationRequired) && !isFetching;
 
   useEffect(() => {
     if (!publicRoute && isError) router.replace('/login');
   }, [isError, publicRoute, router]);
+
+  // /verify-email is a public route, so it renders without this check and cannot redirect back to itself.
+  useEffect(() => {
+    if (!publicRoute && verificationRequired) router.replace('/verify-email');
+  }, [publicRoute, router, verificationRequired]);
 
   useEffect(() => {
     if (!sessionMessage || sessionAction) return;
@@ -70,7 +79,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [sessionAction, sessionMessage]);
 
   if (publicRoute) return children;
-  if (isLoading || !session) {
+  if (isLoading || !session || session.emailVerificationRequired) {
+    // An unverified session is refused by the API everywhere except /auth/me, so render no app pages for it.
     return <AppShellSkeleton />;
   }
 
@@ -257,4 +267,6 @@ interface Session {
   user: { id: string; email: string; createdAt: string };
   projects: Array<{ id: string; name: string; role: string }>;
   selectedProjectId?: string;
+  emailVerified?: boolean;
+  emailVerificationRequired?: boolean;
 }

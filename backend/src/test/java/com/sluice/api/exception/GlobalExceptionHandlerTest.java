@@ -1,6 +1,14 @@
 package com.sluice.api.exception;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.sluice.api.webhook.crypto.CryptoUnavailableException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -13,8 +21,56 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GlobalExceptionHandlerTest {
+    private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+    @BeforeEach
+    void captureLogs() {
+        logs.start();
+        handlerLogger.addAppender(logs);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        handlerLogger.detachAppender(logs);
+    }
+
+    @Test
+    void mapsCryptoUnavailabilityToADependencyFailureAndLogsOnlyTheClass() {
+        ProblemDetail response = new GlobalExceptionHandler().handleCryptoUnavailable(
+                new CryptoUnavailableException("wrapped key https://vault.example/keys/kek token=raw-secret"));
+
+        assertEquals(503, response.getStatus());
+        assertEquals("dependency_unavailable", response.getProperties().get("code"));
+        assertFalse(response.getDetail().contains("raw-secret"));
+        assertFalse(response.getDetail().contains("vault.example"));
+        assertEquals(1, logs.list.size());
+        ILoggingEvent event = logs.list.get(0);
+        assertEquals(Level.ERROR, event.getLevel());
+        assertTrue(event.getFormattedMessage().contains(CryptoUnavailableException.class.getName()));
+        assertFalse(event.getFormattedMessage().contains("raw-secret"));
+        assertFalse(event.getFormattedMessage().contains("vault.example"));
+        assertNull(event.getThrowableProxy());
+    }
+
+    @Test
+    void illegalStateStillMapsToConflictButIsNowLoggedAtWarn() {
+        ProblemDetail response = new GlobalExceptionHandler()
+                .handleIllegalState(new IllegalStateException("Draft revision is stale"));
+
+        assertEquals(409, response.getStatus());
+        assertEquals("invalid_state", response.getProperties().get("code"));
+        assertFalse(response.getDetail().contains("Draft revision"));
+        assertEquals(1, logs.list.size());
+        ILoggingEvent event = logs.list.get(0);
+        assertEquals(Level.WARN, event.getLevel());
+        assertTrue(event.getFormattedMessage().contains("java.lang.IllegalStateException"));
+        assertTrue(event.getFormattedMessage().contains("Draft revision is stale"));
+    }
 
     @Test
     void doesNotExposeIllegalArgumentDetails() {
