@@ -86,10 +86,17 @@ class MediaContentVerifierTest {
         assertDoesNotThrow(() -> verifier.verify("blob", "application/pdf"));
         org.mockito.Mockito.verify(storage).readHeader("blob", 4096);
         org.mockito.Mockito.verify(storage, org.mockito.Mockito.never()).downloadFile(org.mockito.ArgumentMatchers.any());
-        when(storage.readHeader("blob", 4096)).thenThrow(new RuntimeException("boom"));
+        // Unreadable bytes are the upload's fault; a storage failure is not and must stay retryable, exactly as
+        // when the whole blob was downloaded.
+        when(storage.readHeader("blob", 4096)).thenThrow(new java.io.IOException("truncated"));
         MediaSafetyException failure = assertThrows(MediaSafetyException.class,
                 () -> verifier.verify("blob", "video/mp4"));
         assertEquals("Uploaded media could not be inspected", failure.getMessage());
+        org.mockito.Mockito.reset(storage);
+        when(storage.readHeader("blob", 4096)).thenThrow(new RuntimeException("Failed to download blob for processing"));
+        RuntimeException storageFailure = assertThrows(RuntimeException.class,
+                () -> verifier.verify("blob", "video/mp4"));
+        assertEquals("Failed to download blob for processing", storageFailure.getMessage());
     }
 
     @Test

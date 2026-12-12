@@ -1,7 +1,6 @@
 package com.sluice.api.security;
 
 import com.sluice.api.auth.repository.ApiKeyRepository;
-import com.sluice.api.project.repository.ProjectMemberRepository;
 import com.sluice.api.auth.repository.UserRepository;
 import com.sluice.api.runtime.ConditionalOnApiRuntime;
 import jakarta.servlet.DispatcherType;
@@ -39,21 +38,18 @@ import java.util.function.Supplier;
 public class SecurityConfig {
 
     private final JwtService jwtService;
-    private final ProjectMemberRepository projectMemberRepository;
     private final ApiKeyRepository apiKeyRepository;
     private final UserRepository userRepository;
     private final List<String> allowedOrigins;
     private final boolean publicPrometheus;
     private final boolean requireVerifiedEmail;
 
-    public SecurityConfig(JwtService jwtService, ProjectMemberRepository projectMemberRepository,
-                          ApiKeyRepository apiKeyRepository,
+    public SecurityConfig(JwtService jwtService, ApiKeyRepository apiKeyRepository,
                           UserRepository userRepository,
                           @Value("${sluice.cors.allowed-origins:http://localhost:3000}") String allowedOrigins,
                           @Value("${sluice.actuator.public-prometheus:false}") boolean publicPrometheus,
                           @Value("${sluice.auth.require-verified-email:false}") boolean requireVerifiedEmail) {
         this.jwtService = jwtService;
-        this.projectMemberRepository = projectMemberRepository;
         this.apiKeyRepository = apiKeyRepository;
         this.userRepository = userRepository;
         this.allowedOrigins = List.of(allowedOrigins.split(",")).stream().map(String::trim)

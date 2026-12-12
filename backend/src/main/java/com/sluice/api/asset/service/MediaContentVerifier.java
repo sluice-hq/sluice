@@ -51,17 +51,20 @@ public class MediaContentVerifier {
         }
         if (!IMAGE_TYPES.contains(contentType)) {
             // PDF and MP4 are decided by the first few KB, so a ranged read replaces downloading the whole blob.
+            // Storage failures (unchecked) propagate as they did from downloadFile, so they stay retryable; only a
+            // failure to read the bytes themselves means the upload cannot be inspected.
+            byte[] header;
             try {
-                byte[] header = storage.readHeader(storageUrl, HEADER_LIMIT);
-                if (header == null) throw unsupported("Uploaded media could not be inspected");
-                boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);
-                if (!valid) throw unsupported("Uploaded bytes do not match the declared media type");
-                return;
-            } catch (MediaSafetyException exception) {
+                header = storage.readHeader(storageUrl, HEADER_LIMIT);
+            } catch (RuntimeException exception) {
                 throw exception;
             } catch (Exception exception) {
                 throw unsupported("Uploaded media could not be inspected");
             }
+            if (header == null) throw unsupported("Uploaded media could not be inspected");
+            boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);
+            if (!valid) throw unsupported("Uploaded bytes do not match the declared media type");
+            return;
         }
         MediaResource resource = storage.downloadFile(storageUrl);
         if (resource == null) {
