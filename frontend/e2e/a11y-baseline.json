@@ -1,0 +1,18 @@
+{
+  "axe": {
+    "/app": [
+      "scrollable-region-focusable"
+    ],
+    "/assets/upload": [
+      "label"
+    ]
+  },
+  "consoleErrors": {},
+  "h1": {
+    "/assets": 0,
+    "/assets/[id]": 0,
+    "/assets/upload": 0,
+    "/jobs": 0,
+    "/jobs/[id]": 0
+  }
+}

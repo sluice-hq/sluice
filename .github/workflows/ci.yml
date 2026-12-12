@@ -103,13 +103,21 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Unit test frontend
+        working-directory: frontend
+        run: npm test
+
+      - name: Report frontend JavaScript budget
+        working-directory: frontend
+        run: npm run budget
+
   verify-product-golden-path:
     name: Verify product golden path
     needs:
       - verify-backend
       - verify-frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Check out repository
