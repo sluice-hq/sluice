@@ -13,7 +13,7 @@ public class TestInfrastructureConfiguration {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
-        return new PostgreSQLContainer("postgres:16-alpine")
+        return new PostgreSQLContainer("postgres:16.16-alpine")
                 .withDatabaseName("sluice_test")
                 .withUsername("sluice_test")
                 .withPassword("sluice_test");
