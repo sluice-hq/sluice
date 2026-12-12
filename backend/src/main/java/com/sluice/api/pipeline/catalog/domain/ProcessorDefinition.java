@@ -11,7 +11,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "processor_definitions")
-public class ProcessorDefinition {
+public class ProcessorDefinition extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

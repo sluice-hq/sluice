@@ -41,8 +41,15 @@ public class MetadataProcessor implements Processor {
         long fileSize = context.getCurrentResource().getSize();
         metadata.put("fileSize", fileSize);
         
-        try (InputStream is = context.getCurrentResource().getInputStream()) {
-            ImageProcessingGuard.ImageProbe probe = guard.inspect(is);
+        try {
+            ImageProcessingGuard.ImageProbe probe;
+            if (context.getCurrentResource() instanceof com.sluice.api.pipeline.FileMediaResource fileResource) {
+                probe = guard.inspectFile(fileResource.getFile());
+            } else {
+                try (InputStream is = context.getCurrentResource().getInputStream()) {
+                    probe = guard.inspect(is);
+                }
+            }
             metadata.put("width", probe.width());
             metadata.put("height", probe.height());
             log.debug("metadata_extracted jobId={} sizeBytes={} width={} height={}",

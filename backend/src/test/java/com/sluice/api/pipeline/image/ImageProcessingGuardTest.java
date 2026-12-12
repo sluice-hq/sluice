@@ -84,6 +84,32 @@ class ImageProcessingGuardTest {
         assertEquals("Image input cannot be decoded", failure.getMessage());
     }
 
+    @Test
+    void fileBackedInspectionMatchesTheStreamBackedResultIncludingTrailingBytes(@TempDir Path dir) throws Exception {
+        byte[] png = ImageTestFixtures.encode(13, 7, "png");
+        Path webp = dir.resolve("a.webp");
+        ImageEncoding.writeWebp(javax.imageio.ImageIO.read(new ByteArrayInputStream(png)), webp.toFile(), 82);
+        byte[] webpBytes = Files.readAllBytes(webp);
+        byte[] webpTrailing = Arrays.copyOf(webpBytes, webpBytes.length + 16);
+        byte[][] samples = {png, webpBytes, webpTrailing, ImageTestFixtures.pngWithGarbageData(10, 10),
+                "not an image".getBytes(), ImageTestFixtures.pngDeclaring(10_001, 1)};
+        for (int index = 0; index < samples.length; index++) {
+            Path file = dir.resolve("sample-" + index);
+            byte[] sample = samples[index];
+            Files.write(file, sample);
+            String expected = outcome(() -> guard.inspect(stream(sample)));
+            assertEquals(expected, outcome(() -> guard.inspectFile(file.toFile())), "sample " + index);
+        }
+    }
+
+    private static String outcome(java.util.concurrent.Callable<ImageProcessingGuard.ImageProbe> call) {
+        try {
+            return String.valueOf(call.call());
+        } catch (Exception exception) {
+            return exception.getClass().getName() + ":" + exception.getMessage();
+        }
+    }
+
     private static ByteArrayInputStream stream(byte[] bytes) {
         return new ByteArrayInputStream(bytes);
     }

@@ -98,13 +98,13 @@ public class AzureBlobStorageService implements StorageService {
             throws IOException {
         return observe("upload", () -> {
             BlobClient blobClient = containerClient.getBlobClient(objectName);
-            blobClient.upload(inputStream, size, true);
-
-            com.azure.storage.blob.models.BlobHttpHeaders headers = new com.azure.storage.blob.models.BlobHttpHeaders();
+            // One request: the content type is set on the upload itself instead of a follow-up setHttpHeaders call.
+            com.azure.storage.blob.options.BlobParallelUploadOptions options =
+                    new com.azure.storage.blob.options.BlobParallelUploadOptions(inputStream, size);
             if (contentType != null) {
-                headers.setContentType(contentType);
-                blobClient.setHttpHeaders(headers);
+                options.setHeaders(new com.azure.storage.blob.models.BlobHttpHeaders().setContentType(contentType));
             }
+            blobClient.uploadWithResponse(options, null, com.azure.core.util.Context.NONE);
 
             return blobClient.getBlobUrl();
         });
@@ -140,8 +140,16 @@ public class AzureBlobStorageService implements StorageService {
             java.nio.file.Path tempFile = null;
             try {
                 tempFile = java.nio.file.Files.createTempFile("sluice-input-", ".bin");
-                blobClient.downloadToFile(tempFile.toString(), true);
-                String contentType = blobClient.getProperties().getContentType();
+                // The download response already carries the blob properties, so no separate getProperties call.
+                com.azure.storage.blob.options.BlobDownloadToFileOptions options =
+                        new com.azure.storage.blob.options.BlobDownloadToFileOptions(tempFile.toString())
+                                .setOpenOptions(java.util.Set.of(
+                                        java.nio.file.StandardOpenOption.CREATE,
+                                        java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                                        java.nio.file.StandardOpenOption.READ,
+                                        java.nio.file.StandardOpenOption.WRITE));
+                String contentType = blobClient.downloadToFileWithResponse(options, null, com.azure.core.util.Context.NONE)
+                        .getValue().getContentType();
                 return new com.sluice.api.pipeline.FileMediaResource(tempFile.toFile(), contentType);
             } catch (Exception e) {
                 if (tempFile != null) {
@@ -151,6 +159,33 @@ public class AzureBlobStorageService implements StorageService {
                         // Preserve the original download failure.
                     }
                 }
+                throw new RuntimeException("Failed to download blob for processing", e);
+            }
+        });
+    }
+
+    @Override
+    public byte[] readHeader(String fileUrl, int maxBytes) {
+        if (fileUrl == null || fileUrl.isBlank()) {
+            throw new IllegalArgumentException("File URL cannot be null or empty");
+        }
+        return observe("download", () -> {
+            String encodedName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
+            String blobName = java.net.URLDecoder.decode(encodedName, java.nio.charset.StandardCharsets.UTF_8);
+            BlobClient blobClient = containerClient.getBlobClient(blobName);
+            try {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(Math.min(maxBytes, 8192));
+                blobClient.downloadStreamWithResponse(out, new com.azure.storage.blob.models.BlobRange(0, (long) maxBytes),
+                        null, null, false, null, com.azure.core.util.Context.NONE);
+                return out.toByteArray();
+            } catch (com.azure.storage.blob.models.BlobStorageException e) {
+                // A range request on an empty blob is answered 416; a full download would have produced zero bytes.
+                if (e.getStatusCode() == 416
+                        && e.getErrorCode() == com.azure.storage.blob.models.BlobErrorCode.INVALID_RANGE) {
+                    return new byte[0];
+                }
+                throw new RuntimeException("Failed to download blob for processing", e);
+            } catch (Exception e) {
                 throw new RuntimeException("Failed to download blob for processing", e);
             }
         });
@@ -214,8 +249,12 @@ public class AzureBlobStorageService implements StorageService {
         return observe("properties", () -> {
             String encodedName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
             String blobName = java.net.URLDecoder.decode(encodedName, java.nio.charset.StandardCharsets.UTF_8);
-            BlobClient blobClient = containerClient.getBlobClient(blobName);
-            return blobClient.exists() ? blobClient.getProperties().getBlobSize() : -1;
+            try {
+                return containerClient.getBlobClient(blobName).getProperties().getBlobSize();
+            } catch (com.azure.storage.blob.models.BlobStorageException e) {
+                if (e.getStatusCode() == 404) return -1L;
+                throw e;
+            }
         });
     }
 

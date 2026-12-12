@@ -41,5 +41,16 @@ public class GovernanceDecisionService {
                 .stream().findFirst();
     }
 
+    /** Batch form of {@link #latest}: the decision of the highest step index for each job that has one. */
+    @Transactional(readOnly = true)
+    public Map<UUID, GovernanceDecision> latestByJobIds(java.util.Collection<UUID> jobIds) {
+        Map<UUID, GovernanceDecision> latest = new java.util.HashMap<>();
+        if (jobIds.isEmpty()) return latest;
+        for (GovernanceDecision decision : decisions.findAllByJobIdIn(jobIds)) {
+            latest.putIfAbsent(decision.getJobId(), decision);
+        }
+        return latest;
+    }
+
     private String nullable(Object value) { return value == null ? null : String.valueOf(value); }
 }

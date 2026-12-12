@@ -71,8 +71,8 @@ class PipelineServiceTest {
         PipelineVersion legacy = new PipelineVersion(UUID.randomUUID(), fixture.pipeline, 1, "PUBLISHED",
                 "image/png", null);
         when(fixture.pipelines.findByProjectId(fixture.context.getProjectId())).thenReturn(List.of(fixture.pipeline));
-        when(fixture.aliases.findByPipelineIdAndAlias(fixture.pipeline.getId(), "stable"))
-                .thenReturn(Optional.of(new PipelineAlias(fixture.pipeline.getId(), "stable", legacy)));
+        when(fixture.aliases.findByPipelineIdInAndAlias(List.of(fixture.pipeline.getId()), "stable"))
+                .thenReturn(List.of(new PipelineAlias(fixture.pipeline.getId(), "stable", legacy)));
 
         JsonNode contract = fixture.service.getPublishedPipelines(fixture.context).get(0).inputContract();
 
@@ -89,8 +89,8 @@ class PipelineServiceTest {
                         """));
         version.publish(mapper.createObjectNode(), mapper.readTree("{\"mimeTypes\":null}"), mapper.createObjectNode());
         when(fixture.pipelines.findByProjectId(fixture.context.getProjectId())).thenReturn(List.of(fixture.pipeline));
-        when(fixture.aliases.findByPipelineIdAndAlias(fixture.pipeline.getId(), "stable"))
-                .thenReturn(Optional.of(new PipelineAlias(fixture.pipeline.getId(), "stable", version)));
+        when(fixture.aliases.findByPipelineIdInAndAlias(List.of(fixture.pipeline.getId()), "stable"))
+                .thenReturn(List.of(new PipelineAlias(fixture.pipeline.getId(), "stable", version)));
 
         JsonNode contract = fixture.service.getPublishedPipelines(fixture.context).get(0).inputContract();
 

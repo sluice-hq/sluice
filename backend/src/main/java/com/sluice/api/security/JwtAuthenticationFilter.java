@@ -1,7 +1,6 @@
 package com.sluice.api.security;
 
 import com.sluice.api.auth.domain.ProjectContext;
-import com.sluice.api.project.repository.ProjectMemberRepository;
 import com.sluice.api.auth.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,14 +26,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String EMAIL_UNVERIFIED_AUTHORITY = "EMAIL_UNVERIFIED";
 
     private final JwtService jwtService;
-    private final ProjectMemberRepository projectMemberRepository;
     private final UserRepository userRepository;
     private final boolean requireVerifiedEmail;
 
-    public JwtAuthenticationFilter(JwtService jwtService, ProjectMemberRepository projectMemberRepository,
-                                   UserRepository userRepository, boolean requireVerifiedEmail) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
+                                   boolean requireVerifiedEmail) {
         this.jwtService = jwtService;
-        this.projectMemberRepository = projectMemberRepository;
         this.userRepository = userRepository;
         this.requireVerifiedEmail = requireVerifiedEmail;
     }
@@ -57,25 +54,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 try {
                     UUID userId = jwtService.extractUserId(token);
                     long sessionVersion = jwtService.extractSessionVersion(token);
-                    var user = userRepository.findById(userId).orElse(null);
+                    UUID requestedProjectId = null;
+                    String projectIdHeader = request.getHeader("X-Project-ID");
+                    if (projectIdHeader != null) {
+                        try {
+                            requestedProjectId = UUID.fromString(projectIdHeader);
+                        } catch (IllegalArgumentException e) {
+                            // Ignore invalid UUID
+                        }
+                    }
+                    // One query returns the session state and, for the requested project, the membership check.
+                    var user = userRepository.findAuthSnapshot(userId, requestedProjectId).orElse(null);
                     if (user == null || user.getSessionVersion() != sessionVersion) {
                         filterChain.doFilter(request, response);
                         return;
                     }
-                
-                String projectIdHeader = request.getHeader("X-Project-ID");
-                UUID projectId = null;
-                
-                if (projectIdHeader != null) {
-                    try {
-                        UUID requestedProjectId = UUID.fromString(projectIdHeader);
-                        if (projectMemberRepository.findByUserIdAndProjectId(userId, requestedProjectId).isPresent()) {
-                            projectId = requestedProjectId;
-                        }
-                    } catch (IllegalArgumentException e) {
-                        // Ignore invalid UUID
-                    }
-                }
+
+                UUID projectId = requestedProjectId != null && user.getMember() ? requestedProjectId : null;
 
                 // A user identity is valid independently of the currently selected project.
                 // Project-scoped services call ProjectContext#getProjectId(), which rejects

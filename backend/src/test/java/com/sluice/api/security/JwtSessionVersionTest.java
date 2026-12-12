@@ -2,7 +2,6 @@ package com.sluice.api.security;
 
 import com.sluice.api.auth.domain.User;
 import com.sluice.api.auth.repository.UserRepository;
-import com.sluice.api.project.repository.ProjectMemberRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -16,6 +15,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -43,9 +44,10 @@ class JwtSessionVersionTest {
         User user = new User(userId, "dev@example.com", "hash", Instant.now());
         user.changePassword("new-hash");
         UserRepository users = mock(UserRepository.class);
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        UserRepository.AuthSnapshot snapshot = snapshot(user);
+        when(users.findAuthSnapshot(eq(userId), any())).thenReturn(Optional.of(snapshot));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
-                jwt, mock(ProjectMemberRepository.class), users, false);
+                jwt, users, false);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + jwt.generateToken(userId, 0));
 
@@ -59,14 +61,22 @@ class JwtSessionVersionTest {
         UUID userId = UUID.randomUUID();
         User user = new User(userId, "dev@example.com", "hash", Instant.now());
         UserRepository users = mock(UserRepository.class);
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        UserRepository.AuthSnapshot snapshot = snapshot(user);
+        when(users.findAuthSnapshot(eq(userId), any())).thenReturn(Optional.of(snapshot));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
-                jwt, mock(ProjectMemberRepository.class), users, false);
+                jwt, users, false);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + jwt.generateToken(userId, 0));
 
         filter.doFilter(request, new MockHttpServletResponse(), (ignoredRequest, ignoredResponse) -> {});
 
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private static UserRepository.AuthSnapshot snapshot(User user) {
+        UserRepository.AuthSnapshot snapshot = mock(UserRepository.AuthSnapshot.class);
+        when(snapshot.getSessionVersion()).thenReturn(user.getSessionVersion());
+        when(snapshot.getVerifiedAt()).thenReturn(user.getVerifiedAt());
+        return snapshot;
     }
 }

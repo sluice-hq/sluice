@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "webhook_endpoints")
-public class WebhookEndpoint {
+public class WebhookEndpoint extends com.sluice.api.config.AssignedIdEntity {
     @Id private UUID id;
     @Column(name = "project_id", nullable = false) private UUID projectId;
     @Column(name = "callback_url", nullable = false, length = 2048) private String callbackUrl;

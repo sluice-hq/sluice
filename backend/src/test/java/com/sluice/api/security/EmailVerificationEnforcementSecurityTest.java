@@ -143,6 +143,11 @@ class EmailVerificationEnforcementSecurityTest {
 
     private String bearer(User user) {
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        UserRepository.AuthSnapshot snapshot = mock(UserRepository.AuthSnapshot.class);
+        when(snapshot.getSessionVersion()).thenReturn(user.getSessionVersion());
+        when(snapshot.getVerifiedAt()).thenReturn(user.getVerifiedAt());
+        when(users.findAuthSnapshot(org.mockito.ArgumentMatchers.eq(user.getId()), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Optional.of(snapshot));
         return "Bearer " + jwt.generateToken(user.getId(), user.getSessionVersion());
     }
 

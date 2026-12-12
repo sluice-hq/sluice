@@ -13,6 +13,10 @@ public interface ProcessorVersionRepository extends JpaRepository<ProcessorVersi
     Optional<ProcessorVersion> findByDefinitionSlugAndSemanticVersion(String slug, String semanticVersion);
 
     @EntityGraph(attributePaths = "definition")
+    List<ProcessorVersion> findByDefinitionSlugInAndSemanticVersionIn(
+            java.util.Collection<String> slugs, java.util.Collection<String> semanticVersions);
+
+    @EntityGraph(attributePaths = "definition")
     List<ProcessorVersion> findByLifecycleStatusOrderByDefinitionSlugAscSemanticVersionDesc(String lifecycleStatus);
 
     @EntityGraph(attributePaths = "definition")

@@ -122,9 +122,9 @@ class RunServiceTest {
         when(repository.findByIdAndProjectId(jobId, projectId)).thenReturn(Optional.of(legacy));
         PipelineVersionRepository versions = mock(PipelineVersionRepository.class);
         StepRunRepository steps = mock(StepRunRepository.class);
-        when(steps.findByJobIdOrderByStepIndexAsc(jobId)).thenReturn(java.util.List.of());
+        when(steps.findByJobIdInOrderByStepIndexAsc(java.util.List.of(jobId))).thenReturn(java.util.List.of());
         AssetRepository assets = mock(AssetRepository.class);
-        when(assets.findByProducingJobIdAndProjectId(jobId, projectId)).thenReturn(java.util.List.of());
+        when(assets.findByProducingJobIdInAndProjectId(java.util.List.of(jobId), projectId)).thenReturn(java.util.List.of());
 
         RunResponse response = new RunService(mock(JobService.class), repository, assets, mock(PipelineService.class),
                 versions, steps, mock(IdempotencyService.class), mock(OutboxService.class))

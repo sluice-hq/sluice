@@ -3,7 +3,6 @@ package com.sluice.api.security;
 import com.sluice.api.auth.domain.ProjectContext;
 import com.sluice.api.auth.domain.User;
 import com.sluice.api.auth.repository.UserRepository;
-import com.sluice.api.project.repository.ProjectMemberRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -21,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -82,14 +83,22 @@ class JwtEmailVerificationTest {
 
     private Authentication authenticate(User user, boolean requireVerifiedEmail) throws Exception {
         UserRepository users = mock(UserRepository.class);
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        UserRepository.AuthSnapshot snapshot = snapshot(user);
+        when(users.findAuthSnapshot(eq(user.getId()), any())).thenReturn(Optional.of(snapshot));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
-                jwt, mock(ProjectMemberRepository.class), users, requireVerifiedEmail);
+                jwt, users, requireVerifiedEmail);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + jwt.generateToken(user.getId(), user.getSessionVersion()));
 
         filter.doFilter(request, new MockHttpServletResponse(), (ignoredRequest, ignoredResponse) -> {});
 
         return SecurityContextHolder.getContext().getAuthentication();
+    }
+
+    private static UserRepository.AuthSnapshot snapshot(User user) {
+        UserRepository.AuthSnapshot snapshot = mock(UserRepository.AuthSnapshot.class);
+        when(snapshot.getSessionVersion()).thenReturn(user.getSessionVersion());
+        when(snapshot.getVerifiedAt()).thenReturn(user.getVerifiedAt());
+        return snapshot;
     }
 }

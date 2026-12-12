@@ -389,6 +389,11 @@ resource "azurerm_container_app" "worker" {
         name        = "SLUICE_DB_PASSWORD"
         secret_name = "postgres-password"
       }
+      # Worker runs at most AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS (2) jobs at once, one connection each.
+      env {
+        name  = "SLUICE_DB_POOL_MAX"
+        value = "4"
+      }
       env {
         name        = "AZURE_STORAGE_CONNECTION_STRING"
         secret_name = "storage-connection"

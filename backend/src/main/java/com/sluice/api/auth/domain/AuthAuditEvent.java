@@ -9,7 +9,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "auth_audit_events")
-public class AuthAuditEvent {
+public class AuthAuditEvent extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
     private String eventType;

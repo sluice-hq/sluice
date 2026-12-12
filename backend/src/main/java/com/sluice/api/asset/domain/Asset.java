@@ -10,7 +10,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "assets")
-public class Asset {
+public class Asset extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
     private String filename;

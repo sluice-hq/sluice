@@ -11,7 +11,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "auth_tokens")
-public class AuthToken {
+public class AuthToken extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
     private UUID userId;

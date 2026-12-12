@@ -43,6 +43,9 @@ public final class ImageEncoding {
     }
 
     private static BufferedImage normalizeForWebp(BufferedImage source) {
+        // An opaque INT_RGB source is already byte-for-byte what the copy would produce. INT_ARGB is still copied:
+        // the SrcOver copy zeroes the RGB of fully transparent pixels and can change partially transparent ones.
+        if (source.getType() == BufferedImage.TYPE_INT_RGB && !source.getColorModel().hasAlpha()) return source;
         int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
         BufferedImage normalized = new BufferedImage(source.getWidth(), source.getHeight(), type);
         Graphics2D graphics = normalized.createGraphics();

@@ -11,7 +11,7 @@ import java.util.UUID;
 @Table(name = "pipeline_versions", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"pipeline_id", "version_number"})
 })
-public class PipelineVersion {
+public class PipelineVersion extends com.sluice.api.config.AssignedIdEntity {
 
     @Id
     private UUID id;
@@ -54,7 +54,9 @@ public class PipelineVersion {
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at", insertable = false)
+    // The database sets this on insert and nothing in Java changes it. It must not be updatable: a freshly
+    // persisted version holds null here, and any later flush of that instance would write the null back.
+    @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
     @Column(name = "published_at")

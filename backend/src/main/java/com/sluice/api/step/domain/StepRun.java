@@ -15,7 +15,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "step_runs", uniqueConstraints = @UniqueConstraint(
         name = "step_runs_job_step_unique", columnNames = {"job_id", "step_id"}))
-public class StepRun {
+public class StepRun extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

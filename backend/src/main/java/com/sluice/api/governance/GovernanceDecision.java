@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "governance_decisions")
-public class GovernanceDecision {
+public class GovernanceDecision extends com.sluice.api.config.AssignedIdEntity {
     @Id private UUID id;
     @Column(name = "job_id", nullable = false) private UUID jobId;
     @Column(name = "step_run_id", nullable = false) private UUID stepRunId;

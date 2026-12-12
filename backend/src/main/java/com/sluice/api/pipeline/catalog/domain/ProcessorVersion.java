@@ -19,7 +19,7 @@ import java.util.UUID;
 @Table(name = "processor_versions", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"processor_definition_id", "semantic_version"})
 })
-public class ProcessorVersion {
+public class ProcessorVersion extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

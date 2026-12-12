@@ -17,7 +17,7 @@ import java.util.UUID;
 @Table(name = "project_processor_release_enablements", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"project_id", "processor_version_id"})
 })
-public class ProjectProcessorReleaseEnablement {
+public class ProjectProcessorReleaseEnablement extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

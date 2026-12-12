@@ -5,8 +5,6 @@ import com.sluice.api.pipeline.catalog.domain.ProcessorVersion;
 import com.sluice.api.pipeline.catalog.repository.ProcessorVersionRepository;
 import org.junit.jupiter.api.Test;
 
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -41,8 +39,13 @@ class PipelineResolverTest {
         when(processor.getManifest()).thenReturn(manifest);
         when(registry.get("resize", "1.0.0")).thenReturn(processor);
         when(persisted.getLifecycleStatus()).thenReturn(status);
-        when(versions.findByDefinitionSlugAndSemanticVersion("resize", "1.0.0"))
-                .thenReturn(Optional.of(persisted));
+        com.sluice.api.pipeline.catalog.domain.ProcessorDefinition definition =
+                mock(com.sluice.api.pipeline.catalog.domain.ProcessorDefinition.class);
+        when(definition.getSlug()).thenReturn("resize");
+        when(persisted.getDefinition()).thenReturn(definition);
+        when(persisted.getSemanticVersion()).thenReturn("1.0.0");
+        when(versions.findByDefinitionSlugInAndSemanticVersionIn(java.util.Set.of("resize"), java.util.Set.of("1.0.0")))
+                .thenReturn(java.util.List.of(persisted));
     }
 
     private com.fasterxml.jackson.databind.JsonNode definition() throws Exception {

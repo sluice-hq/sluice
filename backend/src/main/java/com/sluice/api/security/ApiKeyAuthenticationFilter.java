@@ -44,8 +44,12 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                         context, null, Collections.emptyList()
                 );
                 SecurityContextHolder.getContext().setAuthentication(auth);
-                apiKeyRepository.updateLastUsedAtIfStale(
-                        key.getId(), Instant.now(), Instant.now().minus(15, ChronoUnit.MINUTES));
+                Instant now = Instant.now();
+                Instant cutoff = now.minus(15, ChronoUnit.MINUTES);
+                // Same staleness rule as the update's WHERE clause; skipping avoids a transaction per request.
+                if (key.getLastUsedAt() == null || key.getLastUsedAt().isBefore(cutoff)) {
+                    apiKeyRepository.updateLastUsedAtIfStale(key.getId(), now, cutoff);
+                }
             }
         }
 
