@@ -57,7 +57,7 @@ function VerifyEmailForm() {
       {message && <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm">{message}</div>}
       <div className="space-y-2"><label htmlFor="email" className="text-sm font-medium">Email address</label><Input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="h-11" /><p className="text-xs text-muted-foreground">We will never show whether an account exists for an address.</p></div>
       <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={busy} aria-busy={busy}>{busy ? 'Sending verification link…' : message ? 'Send another verification link' : 'Send verification link'}</Button>
-      <p className="text-center text-sm text-muted-foreground">You can continue using the dashboard while verification is pending. <Link className="text-primary underline-offset-4 hover:underline" href="/app">Open dashboard</Link></p>
+      <p className="text-center text-sm text-muted-foreground">Already verified? <Link className="text-primary underline-offset-4 hover:underline" href="/app">Open dashboard</Link></p>
     </form>
   </AuthShell>;
 }

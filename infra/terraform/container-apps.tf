@@ -67,6 +67,12 @@ resource "azurerm_container_app" "api" {
     key_vault_secret_id = local.key_vault_secret_ids.email
   }
 
+  secret {
+    name                = "proxy-token"
+    identity            = azurerm_user_assigned_identity.api.id
+    key_vault_secret_id = local.key_vault_secret_ids.proxy_token
+  }
+
   ingress {
     external_enabled           = true
     allow_insecure_connections = false
@@ -181,6 +187,14 @@ resource "azurerm_container_app" "api" {
       env {
         name        = "SLUICE_AUTH_AUDIT_PEPPER"
         secret_name = "auth-audit-pepper"
+      }
+      env {
+        name        = "SLUICE_PROXY_TOKEN"
+        secret_name = "proxy-token"
+      }
+      env {
+        name  = "SLUICE_TRUSTED_PROXY_HOPS"
+        value = "1"
       }
       env {
         name  = "SLUICE_CORS_ALLOWED_ORIGINS"
@@ -445,6 +459,12 @@ resource "azurerm_container_app" "dashboard" {
     identity = azurerm_user_assigned_identity.dashboard.id
   }
 
+  secret {
+    name                = "proxy-token"
+    identity            = azurerm_user_assigned_identity.dashboard.id
+    key_vault_secret_id = local.key_vault_secret_ids.proxy_token
+  }
+
   ingress {
     external_enabled           = true
     allow_insecure_connections = false
@@ -489,6 +509,10 @@ resource "azurerm_container_app" "dashboard" {
         value = "true"
       }
       env {
+        name        = "SLUICE_PROXY_TOKEN"
+        secret_name = "proxy-token"
+      }
+      env {
         name  = "SLUICE_STORAGE_PUBLIC_BASE_URL"
         value = local.blob_origin
       }
@@ -530,5 +554,8 @@ resource "azurerm_container_app" "dashboard" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.dashboard_acr_pull]
+  depends_on = [
+    azurerm_role_assignment.dashboard_acr_pull,
+    azurerm_role_assignment.dashboard_key_vault_secrets,
+  ]
 }

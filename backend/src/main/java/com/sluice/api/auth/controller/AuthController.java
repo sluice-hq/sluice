@@ -4,6 +4,7 @@ import com.sluice.api.auth.domain.ProjectContext;
 import com.sluice.api.auth.service.AuthService;
 import com.sluice.api.auth.service.AuthAbuseGuard;
 import com.sluice.api.runtime.ConditionalOnApiRuntime;
+import com.sluice.api.security.ClientAddressResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -27,12 +28,15 @@ public class AuthController {
     private final AuthService authService;
     private final AuthAbuseGuard abuseGuard;
     private final com.sluice.api.auth.service.RegistrationPolicy registration;
+    private final ClientAddressResolver clientAddresses;
 
     public AuthController(AuthService authService, AuthAbuseGuard abuseGuard,
-                          com.sluice.api.auth.service.RegistrationPolicy registration) {
+                          com.sluice.api.auth.service.RegistrationPolicy registration,
+                          ClientAddressResolver clientAddresses) {
         this.authService = authService;
         this.abuseGuard = abuseGuard;
         this.registration = registration;
+        this.clientAddresses = clientAddresses;
     }
 
     @PostMapping("/signup")
@@ -40,7 +44,7 @@ public class AuthController {
     public AuthService.AuthResult signup(@Valid @RequestBody SignupRequest request,
                                          HttpServletRequest servletRequest) {
         registration.check(request.email());
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.SIGNUP, client, request.email());
         return authService.signup(request.email(), request.password(), request.projectName(), client);
     }
@@ -48,7 +52,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthService.AuthResult login(@Valid @RequestBody LoginRequest request,
                                         HttpServletRequest servletRequest) {
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.LOGIN, client, request.email());
         return authService.login(request.email(), request.password(), client);
     }
@@ -57,7 +61,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageResponse requestVerification(@Valid @RequestBody EmailRequest request,
                                                HttpServletRequest servletRequest) {
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.VERIFICATION_REQUEST, client, request.email());
         authService.requestVerification(request.email(), client);
         return new MessageResponse("If an account requires verification, instructions will be sent.");
@@ -66,7 +70,7 @@ public class AuthController {
     @PostMapping("/verification/confirm")
     public MessageResponse confirmVerification(@Valid @RequestBody TokenRequest request,
                                                HttpServletRequest servletRequest) {
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.VERIFICATION_CONFIRM, client, request.token());
         authService.confirmVerification(request.token(), client);
         return new MessageResponse("Email verification completed.");
@@ -76,7 +80,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageResponse recovery(@Valid @RequestBody EmailRequest request,
                                     HttpServletRequest servletRequest) {
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.RECOVERY, client, request.email());
         authService.requestRecovery(request.email(), client);
         return new MessageResponse("If an account exists, recovery instructions will be sent.");
@@ -85,7 +89,7 @@ public class AuthController {
     @PostMapping("/reset")
     public MessageResponse reset(@Valid @RequestBody ResetRequest request,
                                  HttpServletRequest servletRequest) {
-        String client = clientAddress(servletRequest);
+        String client = clientAddresses.resolve(servletRequest);
         abuseGuard.check(AuthAbuseGuard.Operation.RESET, client, request.token());
         authService.resetPassword(request.token(), request.password(), client);
         return new MessageResponse("Password reset completed.");
@@ -109,10 +113,4 @@ public class AuthController {
     public record ResetRequest(@NotBlank @Size(max = 256) String token,
                                @NotBlank @Size(min = 12, max = 128) String password) {}
     public record MessageResponse(String message) {}
-
-    private String clientAddress(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",", 2)[0].trim();
-        return request.getRemoteAddr();
-    }
 }

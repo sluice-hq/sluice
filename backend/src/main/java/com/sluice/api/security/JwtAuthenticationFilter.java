@@ -8,24 +8,40 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /**
+     * Carried only by user (JWT) authentications whose email is unverified while verification is enforced.
+     * {@link SecurityConfig} limits such sessions to the verification and session-read endpoints.
+     */
+    public static final String EMAIL_UNVERIFIED_AUTHORITY = "EMAIL_UNVERIFIED";
+
     private final JwtService jwtService;
     private final ProjectMemberRepository projectMemberRepository;
     private final UserRepository userRepository;
+    private final boolean requireVerifiedEmail;
 
     public JwtAuthenticationFilter(JwtService jwtService, ProjectMemberRepository projectMemberRepository,
-                                   UserRepository userRepository) {
+                                   UserRepository userRepository, boolean requireVerifiedEmail) {
         this.jwtService = jwtService;
         this.projectMemberRepository = projectMemberRepository;
         this.userRepository = userRepository;
+        this.requireVerifiedEmail = requireVerifiedEmail;
+    }
+
+    public static boolean isEmailUnverified(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> EMAIL_UNVERIFIED_AUTHORITY.equals(authority.getAuthority()));
     }
 
     @Override
@@ -66,8 +82,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // requests that have no valid project selection.
                 if (SecurityContextHolder.getContext().getAuthentication() == null) {
                     ProjectContext context = new ProjectContext(projectId, userId, false);
+                    // An unverified user is still authenticated so the dashboard can show the verification
+                    // screen, but the authority below keeps the session out of every other endpoint.
+                    List<GrantedAuthority> authorities = requireVerifiedEmail && user.getVerifiedAt() == null
+                            ? List.of(new SimpleGrantedAuthority(EMAIL_UNVERIFIED_AUTHORITY))
+                            : List.of();
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                            context, null, Collections.emptyList()
+                            context, null, authorities
                     );
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }

@@ -1,3 +1,7 @@
+# Local-only value shared by the API and dashboard so the dashboard may report browser addresses.
+# Hosted deployments inject a random Key Vault secret instead. Never reuse this value anywhere else.
+x-local-proxy-token: &local-proxy-token local-container-proxy-token-must-never-be-used-in-production
+
 x-backend-environment: &backend-environment
   SPRING_PROFILES_ACTIVE: local
   SLUICE_DB_URL: jdbc:postgresql://postgres:5432/sluice?options=-c%20TimeZone=UTC
@@ -73,6 +77,7 @@ services:
       <<: *backend-environment
       AZURE_STORAGE_CONFIGURE_CORS: "true"
       SLUICE_WEBHOOK_LOCAL_DEMO_CALLBACK_ENABLED: "true"
+      SLUICE_PROXY_TOKEN: *local-proxy-token
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -111,6 +116,7 @@ services:
       SLUICE_SECURE_COOKIES: "false"
       SLUICE_STORAGE_PUBLIC_BASE_URL: http://localhost:10000/devstoreaccount1
       SLUICE_STORAGE_INTERNAL_BASE_URL: http://azurite:10000/devstoreaccount1
+      SLUICE_PROXY_TOKEN: *local-proxy-token
     depends_on:
       api:
         condition: service_healthy

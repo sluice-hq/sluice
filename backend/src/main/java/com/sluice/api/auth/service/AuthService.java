@@ -11,6 +11,7 @@ import com.sluice.api.runtime.ConditionalOnApiRuntime;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,12 +35,16 @@ public class AuthService {
     private final AuthTokenService authTokenService;
     private final AuthAuditService auditService;
     private final AuthEmailRequestDispatcher emailRequestDispatcher;
+    private final boolean requireVerifiedEmail;
+    // Hashed by the same encoder as real passwords, so rejecting an unknown email costs as much as a wrong password.
+    private final String dummyPasswordHash;
 
     @Autowired
     public AuthService(UserRepository userRepository, ProjectRepository projectRepository,
                        ProjectMemberRepository memberRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, AuthTokenService authTokenService,
-                       AuthAuditService auditService, AuthEmailRequestDispatcher emailRequestDispatcher) {
+                       AuthAuditService auditService, AuthEmailRequestDispatcher emailRequestDispatcher,
+                       @Value("${sluice.auth.require-verified-email:false}") boolean requireVerifiedEmail) {
         this.userRepository = userRepository;
         this.projectRepository = projectRepository;
         this.memberRepository = memberRepository;
@@ -48,6 +53,8 @@ public class AuthService {
         this.authTokenService = authTokenService;
         this.auditService = auditService;
         this.emailRequestDispatcher = emailRequestDispatcher;
+        this.requireVerifiedEmail = requireVerifiedEmail;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -85,6 +92,8 @@ public class AuthService {
         String normalizedEmail = normalizeEmail(email);
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
         if (user == null) {
+            // Pay the same hashing cost as a wrong password so response time does not reveal which emails exist.
+            passwordEncoder.matches(password, dummyPasswordHash);
             auditService.record("login", "rejected", normalizedEmail, client);
             throw new BadCredentialsException("Invalid email or password");
         }
@@ -138,7 +147,8 @@ public class AuthService {
     public MeResponse me(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BadCredentialsException("User no longer exists"));
-        return new MeResponse(toUser(user), projectsFor(userId));
+        boolean verified = user.getVerifiedAt() != null;
+        return new MeResponse(toUser(user), projectsFor(userId), verified, requireVerifiedEmail && !verified);
     }
 
     private List<ProjectSummary> projectsFor(UUID userId) {
@@ -166,5 +176,7 @@ public class AuthService {
     public record UserSummary(UUID id, String email, Instant createdAt) {}
     public record ProjectSummary(UUID id, String name, String role) {}
     public record AuthResult(String token, UserSummary user, List<ProjectSummary> projects, UUID selectedProjectId) {}
-    public record MeResponse(UserSummary user, List<ProjectSummary> projects) {}
+    /** {@code emailVerificationRequired} is true when this deployment enforces verification and the user has not verified. */
+    public record MeResponse(UserSummary user, List<ProjectSummary> projects, boolean emailVerified,
+                             boolean emailVerificationRequired) {}
 }

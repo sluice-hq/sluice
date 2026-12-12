@@ -186,8 +186,19 @@ fixed unless the workflows and federated trust subjects are changed together.
    | `storage-connection-string` | API and worker |
    | `jwt-signing-secret` | API |
    | `auth-audit-pepper` | API |
+   | `proxy-token` | API and dashboard, one shared random value of at least 32 characters (for example 48 random bytes, base64url) |
    | `communication-email-access-key` | API only, from the ACS resource |
    | `content-safety-api-key` | Worker only, from Content Safety |
+
+   `proxy-token` lets the dashboard tell the API which browser address a login or
+   signup came from, so per-client rate limits do not collapse onto the dashboard's
+   shared egress address. It must exist before the apps are applied, like the other
+   secrets; an empty or mismatched token is ignored by the API, which then gives
+   every dashboard user one shared limit bucket. The API trusts only the rightmost `X-Forwarded-For`
+   entry (`SLUICE_TRUSTED_PROXY_HOPS=1`, the entry Container Apps ingress appends)
+   plus the dashboard's token-authenticated claim. To rotate, write a new secret
+   version and create fresh API and dashboard revisions together; a revision that
+   still holds the old value only falls back to the shared egress address.
 
 8. Set `demo_registration_allowed_emails` to invited addresses, set
    `deploy_container_apps = true`, and review/apply another saved plan. The
@@ -222,7 +233,9 @@ Record evidence against a release commit and the three immutable image digests:
 | Governance | Real Content Safety evidence, ALLOW proceeds, REVIEW pauses, BLOCK has no normal output, provider/network/quota failure is visible and never interpreted as ALLOW |
 | Async execution | Private worker has no ingress, wakes from zero on Service Bus, finishes run, verified signed terminal webhook, expected bytes and metadata |
 | Email | Verification and reset arrive at a controlled mailbox; expired/reused tokens fail; retry/restart preserves queued email; no plaintext link in DB/logs |
-| Secrets | API can use wrapping key/email key, worker can use moderation key; each identity is denied the other provider key |
+| Secrets | API can use wrapping key/email key, worker can use moderation key; each identity is denied the other provider key. The dashboard identity can read only `proxy-token` |
+| Edge limits | Failed logins from two browsers through the dashboard are counted separately; a forged `X-Forwarded-For` or `X-Sluice-Client-IP` sent directly to the API does not reset a client's count; `/actuator/prometheus` is not served |
+| Email verification | A newly signed-up account sees only the verify-email screen; creating an API key returns 403 `email_verification_required` until the emailed link is used; existing API keys keep working |
 | Operations | Dead-letter alert and Content Safety error alert fire; ACS delivery diagnostics and run-correlated API/worker logs appear without credentials or message links |
 | Recovery | Previously saved compatible image set is redeployed, health and golden path pass, and desired state matches Terraform |
 

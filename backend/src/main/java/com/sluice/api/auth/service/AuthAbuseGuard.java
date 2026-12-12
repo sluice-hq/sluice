@@ -10,6 +10,8 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -64,10 +66,9 @@ public class AuthAbuseGuard {
 
     private void enforce(Operation operation, String dimension, String value, String auditSubject, long now) {
         String key = operation.name() + ':' + dimension + ':' + digest(normalize(value));
-        if (windows.size() >= maxEntries && !windows.containsKey(key)) {
-            audit.record(operation.auditType, "rate_limited", auditSubject, value);
-            throw new AuthRateLimitException(windowMillis / 1000);
-        }
+        // A full table must never lock out new legitimate clients: whoever can mint client keys could
+        // otherwise fill it and deny service. Make room by dropping the oldest windows instead.
+        if (windows.size() >= maxEntries && !windows.containsKey(key)) evictOldest();
         Window window = windows.compute(key, (ignored, current) -> {
             if (current == null || current.startedAt + windowMillis <= now) return new Window(now, 1);
             return new Window(current.startedAt, current.count + 1);
@@ -90,6 +91,29 @@ public class AuthAbuseGuard {
 
     private void cleanup(long now) {
         windows.entrySet().removeIf(entry -> entry.getValue().startedAt + windowMillis <= now);
+    }
+
+    /**
+     * Frees room for a new key when the table is still full after expired windows were cleaned up. Windows
+     * with the oldest start are the closest to expiring anyway, so a flood of minted client keys displaces
+     * older entries instead of locking out new callers. Runs only on the full path: one O(n) scan that drops
+     * roughly 1% of the table, so a sustained flood does not rescan on every call.
+     */
+    private void evictOldest() {
+        int size = windows.size();
+        if (size < maxEntries) return;
+        int toEvict = size - maxEntries + Math.max(1, maxEntries / 100);
+        PriorityQueue<Map.Entry<String, Long>> oldest =
+                new PriorityQueue<>(toEvict + 1, Map.Entry.<String, Long>comparingByValue().reversed());
+        for (Map.Entry<String, Window> entry : windows.entrySet()) {
+            oldest.add(Map.entry(entry.getKey(), entry.getValue().startedAt));
+            if (oldest.size() > toEvict) oldest.poll();
+        }
+        for (Map.Entry<String, Long> victim : oldest) {
+            // Remove only if the window is unchanged since the scan, so a window that was just renewed survives.
+            windows.computeIfPresent(victim.getKey(),
+                    (ignored, current) -> current.startedAt == victim.getValue() ? null : current);
+        }
     }
 
     private String normalize(String value) {

@@ -84,10 +84,16 @@ export function backendResponseHeaders(response: Response): Headers {
   return headers;
 }
 
+// Server-only: the proxy token must never reach a browser. The API accepts X-Sluice-Client-IP only
+// together with the matching token, so this must be called solely from route handlers and server code.
 export function forwardedClientHeaders(request: NextRequest): Record<string, string> {
   const forwarded = request.headers.get('x-forwarded-for')?.split(',').pop()?.trim()
     || request.headers.get('x-real-ip')?.trim();
-  return forwarded ? { 'X-Forwarded-For': forwarded } : {};
+  if (!forwarded) return {};
+  const proxyToken = process.env.SLUICE_PROXY_TOKEN?.trim();
+  return proxyToken
+    ? { 'X-Forwarded-For': forwarded, 'X-Sluice-Client-IP': forwarded, 'X-Sluice-Proxy-Token': proxyToken }
+    : { 'X-Forwarded-For': forwarded };
 }
 
 export async function serverAuthHeaders(): Promise<Record<string, string>> {
