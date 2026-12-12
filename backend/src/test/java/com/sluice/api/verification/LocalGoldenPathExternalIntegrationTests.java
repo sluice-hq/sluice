@@ -41,14 +41,14 @@ class LocalGoldenPathExternalIntegrationTests {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
 
     @Container
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16.16-alpine")
             .withDatabaseName("sluice_external_test")
             .withUsername("sluice_external_test")
             .withPassword("sluice_external_test");
 
     @Container
     static final RabbitMQContainer rabbit = new RabbitMQContainer(
-            DockerImageName.parse("rabbitmq:3.13-management-alpine"));
+            DockerImageName.parse("rabbitmq:3.13.7-management-alpine"));
 
     @Container
     static final GenericContainer<?> azurite = new GenericContainer<>(
