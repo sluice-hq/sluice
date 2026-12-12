@@ -16,9 +16,9 @@ The repository provides a verified local product flow and a locally validated Te
 - Project-scoped JWT and API-key access, one-time API-key reveal, hash-only key storage, revocation, and an HttpOnly dashboard session.
 - Direct Azure Blob Storage or Azurite uploads with completion verification and short-lived download URLs.
 - Versioned processor releases; revision-checked pipeline drafts; immutable published versions and aliases; contract validation before publication and execution.
-- Durable asynchronous runs with PostgreSQL-backed outbox delivery, RabbitMQ locally and Azure Service Bus in production, idle-safe retry recovery, step facts, output provenance, Server-Sent Events, and signed terminal webhooks.
+- Durable asynchronous runs with PostgreSQL-backed outbox delivery, RabbitMQ locally and Azure Service Bus in production, idle-safe retry recovery, step facts, output provenance, Server-Sent Events that work when the API and worker run as separate processes, and signed terminal webhooks retried for about five hours with envelope-encrypted signing secrets.
 - Deterministic local media-governance decisions with persisted allow/review/block evidence, plus an Azure AI Content Safety adapter awaiting live Azure provisioning and verification.
-- Email verification and password recovery with hashed, expiring, single-use link tokens, an encrypted PostgreSQL email outbox, bounded retries, local email capture and an Azure Communication Services Email adapter.
+- Email verification, enforced in production before dashboard features unlock, and password recovery with hashed, expiring, single-use link tokens, an encrypted PostgreSQL email outbox, bounded retries, local email capture and an Azure Communication Services Email adapter.
 - Processor market, searchable guided and JSON pipeline authoring with descriptive starter flows and enabled-release safeguards, first-run checklist, API Quick Start, pipeline test console, and asset/run/governance inspection.
 - Local Prometheus and Grafana monitoring, plus backend, integration, API-smoke, and Playwright browser verification.
 
@@ -196,6 +196,13 @@ Authenticated API clients can request the generated OpenAPI contract at [`/api/v
 | `SLUICE_GOVERNANCE_PROVIDER` | `local` deterministic provider or `azure` adapter | `local` |
 | `AZURE_CONTENT_SAFETY_ENDPOINT`, `AZURE_CONTENT_SAFETY_API_KEY` | Azure provider execution credentials | Required by the worker only for `azure` governance; the API retains processor metadata without them |
 | `SLUICE_MEDIA_*`, `SLUICE_IMAGE_*` | Upload and image-processing safety limits | See `.env.example` |
+| `SLUICE_AUTH_REGISTRATION_MODE`, `SLUICE_AUTH_REGISTRATION_ALLOWED_EMAILS` | Who may sign up: `open` or an exact email `allowlist` | Open for source development; production requires `allowlist` |
+| `SLUICE_REQUIRE_VERIFIED_EMAIL` | Block dashboard features other than `/auth/me` until the account email is verified; API keys are unaffected | `false` locally; production defaults to `true` |
+| `SLUICE_TRUSTED_PROXY_HOPS` | How many proxies in front of the API append to `X-Forwarded-For`; used to find the real client address for rate limits | `0` locally; `1` on Azure Container Apps |
+| `SLUICE_PROXY_TOKEN` | Shared secret that lets the dashboard BFF pass the browser's address to the API | Set by Compose locally and from Key Vault on Azure; empty disables it |
+| `SLUICE_WEBHOOK_ENCRYPTION_PROVIDER`, `AZURE_KEY_VAULT_URL` | Envelope encryption for webhook signing secrets: `local` key ring or `azure` Key Vault | `local`; production uses `azure` |
+
+The table lists the settings most deployments touch. [`.env.example`](.env.example) documents every other setting, including authentication rate limits, email delivery, Service Bus tuning, and Application Insights.
 
 The backend release images select the strict `production` Spring profile by default. Azure must provide database, storage, JWT, CORS, and runtime-owned email or governance settings through the environment or secret references. The worker image disables Flyway so production migrations remain a controlled deployment/API-startup responsibility. Compose explicitly selects a local profile so its non-production credentials cannot be mistaken for hosted configuration.
 
@@ -247,7 +254,7 @@ demo/                    Deterministic pipeline and media fixture for the local 
 examples/marketplace/    Typed API helper, synthetic listing fixture and verified webhook integration
 monitoring/              Prometheus and Grafana provisioning
 infra/terraform/         Azure foundation, safe examples, and credential-free plan tests
-scripts/                 Local start, stop, and API-smoke scripts
+scripts/                 Local start, stop, and API-first demo scripts
 docker-compose.yml       Local dependencies, monitoring, and optional release-image application profile
 .env.example             Safe configuration reference
 ```
@@ -258,10 +265,13 @@ docker-compose.yml       Local dependencies, monitoring, and optional release-im
 - The dashboard stores its JWT in an HttpOnly, SameSite cookie; the BFF forwards it server-side.
 - Email verification and password recovery use expiring, single-use tokens with SHA-256 lookup hashes. Email retry payloads containing links are authenticated-encrypted separately. Password resets invalidate earlier dashboard JWTs through a credential-session version check.
 - Authentication requests have generic recovery/verification responses, bounded per-client and per-subject controls, and redacted audit records. Recovery and resend requests use a durable inbox; link emails use an authenticated-encrypted PostgreSQL outbox with leased claims, bounded retries and expiry suppression. Local delivery captures email in memory; production uses Azure Communication Services Email. Provider acceptance is distinct from arrival in a recipient's inbox.
-- Production signup defaults to an exact email allowlist; an empty allowlist disables new accounts. Public production registration is blocked until shared abuse controls and capacity quotas are implemented. Local source development remains open.
+- Production signup defaults to an exact email allowlist; an empty allowlist disables new accounts. Production also blocks dashboard features until the account email is verified, so an allowlisted address cannot be claimed by someone who does not control its inbox. Login runs a password check even for unknown emails, so response time does not reveal which accounts exist.
+- Rate limits key on the real client address. The API ignores `X-Forwarded-For` entries a client could forge: it trusts only the configured number of proxy hops, or the browser address sent by the dashboard BFF with a shared proxy token. Spring's own forwarded-header handling is turned off. IPv6 clients share one limit per `/64`, and a flood of new addresses cannot evict a client that is already limited. Public production registration is blocked until shared abuse controls and capacity quotas are implemented. Local source development remains open.
 - Public-beta webhook registration also requires protection against DNS rebinding. Current validation checks resolved addresses, while the HTTP connection resolves the hostname separately; use trusted demo accounts until pinned resolution or an enforced outbound proxy/network policy closes that boundary.
 - State-changing authenticated dashboard proxy requests require a matching `X-Sluice-CSRF` header and SameSite CSRF cookie. Public authentication proxies separately reject browser requests that do not originate from Sluice.
-- API keys use 256 bits of randomness, are shown once, stored only as SHA-256 hashes, project-scoped, and revocable.
+- API keys use 256 bits of randomness, are shown once, stored only as SHA-256 hashes, project-scoped, and revocable. They do not yet have scopes or expiry dates.
+- Webhook signing secrets are envelope-encrypted at rest, with Azure Key Vault holding the key-encryption key in production.
+- Uploaded images are checked from their headers before decoding, so a small file that declares huge dimensions is rejected before it can exhaust memory, and only a bounded number of image verifications run at once.
 - Blob containers are private. Upload and download access uses short-lived SAS URLs.
 - Pipeline contracts and media limits constrain supported content; arbitrary custom processor code, remote-URL processing, unrestricted graphs, quotas, request-cost enforcement, and custom marketplace submissions are not implemented V1 capabilities.
 - Processor manifest time and memory values are budgets. Built-in processors share a worker process, image time checks are cooperative, and container memory limits do not provide per-processor isolation.
