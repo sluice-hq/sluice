@@ -11,10 +11,17 @@ import org.springframework.http.HttpStatus;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -74,6 +81,113 @@ class MediaContentVerifierTest {
         StorageService storage = mock(StorageService.class);
         when(storage.downloadFile("blob")).thenReturn(new StreamMediaResource(new ByteArrayInputStream(bytes), bytes.length));
         return new MediaContentVerifier(storage,
-                new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000));
+                new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000), 2, 10_000);
+    }
+
+    private MediaContentVerifier verifier(ImageProcessingGuard guard, int permits, long timeoutMillis) {
+        StorageService storage = mock(StorageService.class);
+        byte[] bytes = new byte[] { 1, 2, 3 };
+        when(storage.downloadFile("blob")).thenAnswer(invocation ->
+                new StreamMediaResource(new ByteArrayInputStream(bytes), bytes.length));
+        return new MediaContentVerifier(storage, guard, permits, timeoutMillis);
+    }
+
+    @Test
+    @Timeout(20)
+    void reportsRetryable503WhenAllImagePermitsAreHeld() throws Exception {
+        CountDownLatch inspecting = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
+        when(guard.inspect(any())).thenAnswer(invocation -> {
+            inspecting.countDown();
+            release.await(15, TimeUnit.SECONDS);
+            return new ImageProcessingGuard.ImageProbe(1, 1, "png");
+        });
+        MediaContentVerifier verifier = verifier(guard, 1, 50);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> holder = executor.submit(() -> verifier.verify("blob", "image/png"));
+            assertTrue(inspecting.await(5, TimeUnit.SECONDS));
+
+            MediaSafetyException busy = assertThrows(MediaSafetyException.class,
+                    () -> verifier.verify("blob", "image/png"));
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, busy.status());
+            assertEquals("media_verification_busy", busy.code());
+            assertEquals("Media verification is busy; retry the completion request", busy.getMessage());
+            // Non-image types never need a permit: the dummy bytes fail the PDF check (415), not the permit (503).
+            MediaSafetyException pdf = assertThrows(MediaSafetyException.class,
+                    () -> verifier.verify("blob", "application/pdf"));
+            assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, pdf.status());
+            assertTrue(!holder.isDone());
+        } finally {
+            release.countDown();
+            executor.shutdown();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        // Once the holder finishes the permit is free again.
+        assertDoesNotThrow(() -> verifier.verify("blob", "image/png"));
+    }
+
+    @Test
+    void interruptedWaitReportsBusyAndKeepsInterruptFlag() throws Exception {
+        CountDownLatch inspecting = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
+        when(guard.inspect(any())).thenAnswer(invocation -> {
+            inspecting.countDown();
+            release.await(15, TimeUnit.SECONDS);
+            return new ImageProcessingGuard.ImageProbe(1, 1, "png");
+        });
+        MediaContentVerifier verifier = verifier(guard, 1, 10_000);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            executor.submit(() -> verifier.verify("blob", "image/png"));
+            assertTrue(inspecting.await(5, TimeUnit.SECONDS));
+            Thread.currentThread().interrupt();
+            MediaSafetyException busy = assertThrows(MediaSafetyException.class,
+                    () -> verifier.verify("blob", "image/png"));
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, busy.status());
+            assertTrue(Thread.interrupted(), "interrupt flag must be restored");
+        } finally {
+            release.countDown();
+            executor.shutdown();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void releasesPermitAfterEverySuccessfulVerification() {
+        ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
+        when(guard.inspect(any())).thenReturn(new ImageProcessingGuard.ImageProbe(1, 1, "png"));
+        MediaContentVerifier verifier = verifier(guard, 1, 50);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertDoesNotThrow(() -> verifier.verify("blob", "image/png"));
+        }
+    }
+
+    @Test
+    void releasesPermitWhenInspectFails() {
+        ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
+        when(guard.inspect(any()))
+                .thenThrow(new IllegalArgumentException("corrupt"))
+                .thenThrow(new ImageProcessingGuard.ImageLimitExceededException("too big"))
+                .thenThrow(new IllegalStateException("unexpected"))
+                .thenReturn(new ImageProcessingGuard.ImageProbe(1, 1, "png"));
+        MediaContentVerifier verifier = verifier(guard, 1, 50);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            MediaSafetyException failure = assertThrows(MediaSafetyException.class,
+                    () -> verifier.verify("blob", "image/png"));
+            assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, failure.status());
+        }
+        assertDoesNotThrow(() -> verifier.verify("blob", "image/png"));
+    }
+
+    @Test
+    void clampsConfiguredPermitsIntoSupportedRange() {
+        ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
+        when(guard.inspect(any())).thenReturn(new ImageProcessingGuard.ImageProbe(1, 1, "png"));
+        assertDoesNotThrow(() -> verifier(guard, 0, 50).verify("blob", "image/png"));
+        assertDoesNotThrow(() -> verifier(guard, -5, 50).verify("blob", "image/png"));
+        assertDoesNotThrow(() -> verifier(guard, 1_000, 50).verify("blob", "image/png"));
     }
 }

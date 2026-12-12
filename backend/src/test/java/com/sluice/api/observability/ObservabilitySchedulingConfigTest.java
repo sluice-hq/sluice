@@ -2,6 +2,7 @@ package com.sluice.api.observability;
 
 import com.sluice.api.auth.email.AuthEmailOutboxDispatcher;
 import com.sluice.api.auth.email.AuthEmailRequestProcessor;
+import com.sluice.api.webhook.service.WebhookDeliveryScheduler;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -9,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -40,6 +42,20 @@ class ObservabilitySchedulingConfigTest {
                     } finally {
                         routes.release.countDown();
                     }
+                });
+    }
+
+    @Test
+    void webhookDeliveryRunsOnItsOwnSchedulerInsteadOfTheSharedTimers() throws Exception {
+        assertEquals("webhookTaskScheduler", WebhookDeliveryScheduler.class
+                .getMethod("deliver").getAnnotation(Scheduled.class).scheduler());
+        new ApplicationContextRunner().withUserConfiguration(ObservabilitySchedulingConfig.class)
+                .withPropertyValues("sluice.runtime.mode=api")
+                .run(context -> {
+                    ThreadPoolTaskScheduler webhook = context.getBean("webhookTaskScheduler", ThreadPoolTaskScheduler.class);
+                    assertNotSame(context.getBean("taskScheduler"), webhook);
+                    assertEquals("webhook-delivery-", webhook.getThreadNamePrefix());
+                    assertEquals(1, webhook.getScheduledThreadPoolExecutor().getCorePoolSize());
                 });
     }
 

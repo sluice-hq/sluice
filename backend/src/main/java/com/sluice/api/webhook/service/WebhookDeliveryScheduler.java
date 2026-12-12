@@ -12,6 +12,6 @@ public class WebhookDeliveryScheduler {
     private final WebhookDeliveryService deliveries;
     public WebhookDeliveryScheduler(WebhookDeliveryService deliveries) { this.deliveries = deliveries; }
 
-    @Scheduled(fixedDelayString = "${sluice.webhooks.poll-delay-ms:1000}")
+    @Scheduled(fixedDelayString = "${sluice.webhooks.poll-delay-ms:1000}", scheduler = "webhookTaskScheduler")
     public void deliver() { deliveries.deliverBatch(); }
 }
