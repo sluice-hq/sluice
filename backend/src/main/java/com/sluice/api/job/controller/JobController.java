@@ -60,9 +60,8 @@ public class JobController {
     public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.SseEmitter> subscribeToJobEvents(
             @PathVariable UUID id,
             @AuthenticationPrincipal ProjectContext context) {
-        if (jobService.getJob(id, context).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(jobEventService.subscribeToJobEvents(id));
+        return jobService.getJob(id, context)
+                .map(job -> ResponseEntity.ok(jobEventService.subscribeToJobEvents(id, job.getStatus())))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

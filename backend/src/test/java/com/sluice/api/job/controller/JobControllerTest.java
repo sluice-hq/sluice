@@ -2,6 +2,7 @@ package com.sluice.api.job.controller;
 
 import com.sluice.api.auth.domain.ProjectContext;
 import com.sluice.api.job.domain.Job;
+import com.sluice.api.job.domain.JobStatus;
 import com.sluice.api.job.service.JobEventService;
 import com.sluice.api.job.service.JobService;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,8 @@ class JobControllerTest {
         Job job = mock(Job.class);
         var emitter = new org.springframework.web.servlet.mvc.method.annotation.SseEmitter();
         when(jobs.getJob(jobId, context)).thenReturn(Optional.of(job));
-        when(events.subscribeToJobEvents(jobId)).thenReturn(emitter);
+        when(job.getStatus()).thenReturn(JobStatus.RUNNING);
+        when(events.subscribeToJobEvents(jobId, JobStatus.RUNNING)).thenReturn(emitter);
 
         var response = new JobController(jobs, events).subscribeToJobEvents(jobId, context);
 

@@ -29,6 +29,18 @@ public class ObservabilitySchedulingConfig {
         return scheduler("dependency-health-");
     }
 
+    /** Dedicated thread so the frequent, light run-status poll never queues behind the shared timer tasks. */
+    @Bean(name = "jobEventTaskScheduler")
+    ThreadPoolTaskScheduler jobEventTaskScheduler() {
+        return scheduler("job-events-");
+    }
+
+    /** Dedicated thread so slow webhook endpoints never delay outbox dispatch or run recovery on the shared timers. */
+    @Bean(name = "webhookTaskScheduler")
+    ThreadPoolTaskScheduler webhookTaskScheduler() {
+        return scheduler("webhook-delivery-");
+    }
+
     private ThreadPoolTaskScheduler scheduler(String threadPrefix) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(1);

@@ -1,6 +1,7 @@
 package com.sluice.api.webhook.domain;
 
 import jakarta.persistence.*;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -30,10 +31,15 @@ public class WebhookDelivery {
     }
 
     public int beginAttempt() { return ++attemptCount; }
+    /**
+     * Hides a claimed row from {@code lockNextBatch} until the lease ends. If the claiming process dies before it
+     * records a result, the row simply becomes due again when the lease expires.
+     */
+    public void leaseUntil(Instant leaseEnd) { nextAttemptAt = leaseEnd; }
     public void delivered() { status = "DELIVERED"; deliveredAt = Instant.now(); lastError = null; }
-    public void retry(String error) {
+    public void retry(String error, Duration delay) {
         status = "PENDING"; lastError = safe(error);
-        nextAttemptAt = Instant.now().plusSeconds(Math.min(300, 1L << Math.min(8, attemptCount - 1)));
+        nextAttemptAt = Instant.now().plus(delay);
     }
     public void fail(String error) { status = "FAILED"; lastError = safe(error); }
     private String safe(String value) { return value == null ? null : value.substring(0, Math.min(500, value.length())); }

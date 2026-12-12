@@ -4,6 +4,7 @@ import com.sluice.api.auth.repository.ApiKeyRepository;
 import com.sluice.api.project.repository.ProjectMemberRepository;
 import com.sluice.api.auth.repository.UserRepository;
 import com.sluice.api.runtime.ConditionalOnApiRuntime;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,10 +72,14 @@ public class SecurityConfig {
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(apiKeyAuthFilter, JwtAuthenticationFilter.class)
             .authorizeHttpRequests(authorize -> {
+                // An SSE stream's completion re-enters the filter chain as an ASYNC dispatch without the original
+                // credentials; the request was already authorized, so re-checking it aborts the committed stream.
+                authorize.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                 authorize.requestMatchers("/api/v1/auth/login", "/api/v1/auth/signup",
                         "/api/v1/auth/verification/request", "/api/v1/auth/verification/confirm",
                         "/api/v1/auth/recovery", "/api/v1/auth/reset",
-                        "/actuator/health", "/actuator/info").permitAll();
+                        "/actuator/health", "/actuator/health/liveness",
+                        "/actuator/health/readiness", "/actuator/info").permitAll();
                 if (publicPrometheus) authorize.requestMatchers("/actuator/prometheus").permitAll();
                 authorize.anyRequest().authenticated();
             });

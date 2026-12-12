@@ -2,24 +2,41 @@ package com.sluice.api.asset.service;
 
 import com.sluice.api.config.MediaSafetyException;
 import com.sluice.api.pipeline.MediaResource;
+import com.sluice.api.pipeline.image.ImageProcessingGuard;
 import com.sluice.api.storage.StorageService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-import javax.imageio.ImageIO;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /** Verifies uploaded bytes against the declared globally-supported media type. */
 @Component
 public class MediaContentVerifier {
     private static final int HEADER_LIMIT = 4096;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/gif");
+    private static final int MIN_CONCURRENT_IMAGES = 1;
+    private static final int MAX_CONCURRENT_IMAGES = 16;
     private final StorageService storage;
+    private final ImageProcessingGuard imageGuard;
+    /** Bounds simultaneous image decodes so concurrent upload completions cannot exhaust the API heap. */
+    private final Semaphore imagePermits;
+    private final long acquireTimeoutMillis;
 
-    public MediaContentVerifier(StorageService storage) {
+    public MediaContentVerifier(
+            StorageService storage,
+            ImageProcessingGuard imageGuard,
+            @Value("${sluice.media.verify.max-concurrent-images:2}") int maxConcurrentImages,
+            @Value("${sluice.media.verify.acquire-timeout-ms:10000}") long acquireTimeoutMillis) {
         this.storage = storage;
+        this.imageGuard = imageGuard;
+        this.imagePermits = new Semaphore(
+                Math.max(MIN_CONCURRENT_IMAGES, Math.min(MAX_CONCURRENT_IMAGES, maxConcurrentImages)), true);
+        this.acquireTimeoutMillis = Math.max(0, acquireTimeoutMillis);
     }
 
     public void verify(String storageUrl, String declaredContentType) {
@@ -37,7 +54,7 @@ public class MediaContentVerifier {
         }
         try (InputStream input = resource.getInputStream()) {
             if (IMAGE_TYPES.contains(contentType)) {
-                if (ImageIO.read(input) == null) throw unsupported("Uploaded image could not be decoded");
+                inspectImage(input);
             } else {
                 byte[] header = input.readNBytes(HEADER_LIMIT);
                 boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);
@@ -50,6 +67,35 @@ public class MediaContentVerifier {
         } finally {
             resource.cleanup();
         }
+    }
+
+    private void inspectImage(InputStream input) {
+        acquireImagePermit();
+        try {
+            imageGuard.inspect(input);
+        } catch (ImageProcessingGuard.ImageLimitExceededException exception) {
+            throw unsupported("Uploaded image dimensions exceed the configured safety limits");
+        } catch (IllegalArgumentException exception) {
+            throw unsupported("Uploaded image could not be decoded");
+        } finally {
+            imagePermits.release();
+        }
+    }
+
+    private void acquireImagePermit() {
+        boolean acquired;
+        try {
+            acquired = imagePermits.tryAcquire(acquireTimeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw busy();
+        }
+        if (!acquired) throw busy();
+    }
+
+    private MediaSafetyException busy() {
+        return new MediaSafetyException(HttpStatus.SERVICE_UNAVAILABLE, "media_verification_busy",
+                "Media verification is busy; retry the completion request");
     }
 
     private boolean isPdf(byte[] header) {

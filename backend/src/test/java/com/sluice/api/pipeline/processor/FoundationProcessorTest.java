@@ -7,6 +7,7 @@ import com.sluice.api.job.domain.JobStatus;
 import com.sluice.api.pipeline.FileMediaResource;
 import com.sluice.api.pipeline.ProcessingContext;
 import com.sluice.api.pipeline.ProcessorResult;
+import com.sluice.api.pipeline.image.ImageProcessingGuard;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -52,7 +53,7 @@ class FoundationProcessorTest {
     @Test
     void metadataReturnsImageFactsAndRejectsUnreadableImages() throws Exception {
         Path png = image("metadata.png", 7, 5);
-        ProcessorResult result = new MetadataProcessor().process(context(png, "image/png"), null);
+        ProcessorResult result = new MetadataProcessor(guard()).process(context(png, "image/png"), null);
 
         assertEquals(Files.size(png), result.getMetadata().get("fileSize"));
         assertEquals(7, result.getMetadata().get("width"));
@@ -61,7 +62,25 @@ class FoundationProcessorTest {
         Path invalid = temporaryDirectory.resolve("invalid.png");
         Files.writeString(invalid, "not an image", StandardCharsets.UTF_8);
         assertThrows(IllegalArgumentException.class,
-                () -> new MetadataProcessor().process(context(invalid, "image/png"), null));
+                () -> new MetadataProcessor(guard()).process(context(invalid, "image/png"), null));
+    }
+
+    @Test
+    void metadataReportsJpegDimensionsAndRejectsOversizedImagesBeforeDecoding() throws Exception {
+        Path jpeg = temporaryDirectory.resolve("metadata.jpg");
+        assertTrue(ImageIO.write(new BufferedImage(9, 4, BufferedImage.TYPE_INT_RGB), "jpg", jpeg.toFile()));
+        ProcessorResult result = new MetadataProcessor(guard()).process(context(jpeg, "image/jpeg"), null);
+        assertEquals(9, result.getMetadata().get("width"));
+        assertEquals(4, result.getMetadata().get("height"));
+
+        Path png = image("limited.png", 30, 30);
+        ImageProcessingGuard tiny = new ImageProcessingGuard(1_000_000, 1_000_000, 100, 10, 30_000);
+        assertThrows(IllegalArgumentException.class,
+                () -> new MetadataProcessor(tiny).process(context(png, "image/png"), null));
+    }
+
+    private ImageProcessingGuard guard() {
+        return new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000);
     }
 
     @Test

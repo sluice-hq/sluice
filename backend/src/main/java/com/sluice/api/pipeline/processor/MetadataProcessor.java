@@ -2,9 +2,8 @@ package com.sluice.api.pipeline.processor;
 
 import com.sluice.api.pipeline.ProcessingContext;
 import com.sluice.api.pipeline.Processor;
+import com.sluice.api.pipeline.image.ImageProcessingGuard;
 import org.springframework.stereotype.Component;
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 
 import com.sluice.api.pipeline.ProcessorResult;
 import java.io.InputStream;
@@ -19,6 +18,12 @@ import com.sluice.api.pipeline.ProcessorManifestResources;
 @Component
 public class MetadataProcessor implements Processor {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MetadataProcessor.class);
+
+    private final ImageProcessingGuard guard;
+
+    public MetadataProcessor(ImageProcessingGuard guard) {
+        this.guard = guard;
+    }
 
     @Override
     public ProcessorMetadata getMetadata() {
@@ -37,14 +42,11 @@ public class MetadataProcessor implements Processor {
         metadata.put("fileSize", fileSize);
         
         try (InputStream is = context.getCurrentResource().getInputStream()) {
-            BufferedImage image = ImageIO.read(is);
-            if (image == null) {
-                throw new IllegalArgumentException("Image metadata could not be read");
-            }
-            metadata.put("width", image.getWidth());
-            metadata.put("height", image.getHeight());
+            ImageProcessingGuard.ImageProbe probe = guard.inspect(is);
+            metadata.put("width", probe.width());
+            metadata.put("height", probe.height());
             log.debug("metadata_extracted jobId={} sizeBytes={} width={} height={}",
-                    context.getJob().getId(), fileSize, image.getWidth(), image.getHeight());
+                    context.getJob().getId(), fileSize, probe.width(), probe.height());
         } catch (IllegalArgumentException exception) {
             log.warn("metadata_parse_failed jobId={}", context.getJob().getId());
             throw exception;

@@ -6,15 +6,21 @@ import com.sluice.api.pipeline.ProcessingContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
 
 @Component
 public class ImageProcessingGuard {
+    /** Approximate pixel budget of the subsampled verification decode in {@link #inspect(InputStream)}. */
+    private static final double PROBE_TARGET_PIXELS = 1_000_000d;
+
     private final long maxInputBytes;
     private final long maxOutputBytes;
     private final long maxPixels;
@@ -60,9 +66,53 @@ public class ImageProcessingGuard {
                 if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
                 checkTime(started);
                 return new DecodedImage(image, width, height, inputBytes, contentType(context));
+            } catch (IIOException exception) {
+                // Codec-level failures mean the bytes are corrupt: a permanent failure, not a retryable I/O error.
+                throw new IllegalArgumentException("Image input cannot be decoded");
             } finally {
                 reader.dispose();
             }
+        }
+    }
+
+    /**
+     * Validates an image without a full-size decode. Header dimensions are checked against the configured limits
+     * first, then the whole stream is parsed through a subsampled read so corrupt data is detected while memory
+     * stays bounded regardless of the declared size.
+     */
+    public ImageProbe inspect(InputStream input) {
+        try (ImageInputStream imageInput = ImageIO.createImageInputStream(input)) {
+            if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
+            if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
+            ImageReader reader = readers.next();
+            try {
+                int width;
+                int height;
+                try {
+                    reader.setInput(imageInput, false, true);
+                    width = reader.getWidth(0);
+                    height = reader.getHeight(0);
+                } catch (IOException | RuntimeException exception) {
+                    throw new IllegalArgumentException("Image input cannot be inspected");
+                }
+                validateDimensions(width, height);
+                int step = (int) Math.max(1, Math.ceil(Math.sqrt((double) width * height / PROBE_TARGET_PIXELS)));
+                ImageReadParam param = reader.getDefaultReadParam();
+                param.setSourceSubsampling(step, step, 0, 0);
+                BufferedImage image;
+                try {
+                    image = reader.read(0, param);
+                } catch (IOException | RuntimeException exception) {
+                    throw new IllegalArgumentException("Image input cannot be decoded");
+                }
+                if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
+                return new ImageProbe(width, height, reader.getFormatName());
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Image input cannot be inspected");
         }
     }
 
@@ -78,7 +128,7 @@ public class ImageProcessingGuard {
     private void validateDimensions(int width, int height) {
         if (width < 1 || height < 1 || width > maxDimension || height > maxDimension
                 || (long) width * height > maxPixels) {
-            throw new IllegalArgumentException("Image dimensions exceed the configured safety limits");
+            throw new ImageLimitExceededException("Image dimensions exceed the configured safety limits");
         }
     }
 
@@ -97,4 +147,11 @@ public class ImageProcessingGuard {
     }
 
     public record DecodedImage(BufferedImage image, int width, int height, long bytes, String mimeType) {}
+
+    public record ImageProbe(int width, int height, String formatName) {}
+
+    /** Declared image dimensions exceed the configured limits; still an {@link IllegalArgumentException}. */
+    public static class ImageLimitExceededException extends IllegalArgumentException {
+        public ImageLimitExceededException(String message) { super(message); }
+    }
 }

@@ -47,7 +47,13 @@ export function useJobEvents(jobId: string | undefined, status?: string) {
               .join('\n');
 
             if (!data) continue;
-            const { jobId: eventJobId, status, timestamp } = JSON.parse(data);
+            let parsed: { jobId: string; status: string; timestamp?: string };
+            try {
+              parsed = JSON.parse(data);
+            } catch {
+              continue;
+            }
+            const { jobId: eventJobId, status, timestamp } = parsed;
 
             queryClient.setQueryData(['job', eventJobId], (oldData: Job | undefined) => {
               if (!oldData) return oldData;
@@ -60,7 +66,7 @@ export function useJobEvents(jobId: string | undefined, status?: string) {
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
             queryClient.invalidateQueries({ queryKey: ['assets'] });
 
-            if (status === 'COMPLETED' || status === 'FAILED') {
+            if (status === 'COMPLETED' || status === 'FAILED' || status === 'REVIEW_REQUIRED') {
               controller.abort();
               return;
             }
