@@ -10,7 +10,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "outbox_events")
-public class OutboxEvent {
+public class OutboxEvent extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

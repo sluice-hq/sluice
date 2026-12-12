@@ -59,6 +59,18 @@ class AzureContentSafetyProviderTest {
     }
 
     @Test
+    void sizePreflightThrowsTheSameErrorAsAnalyzeForOversizedInput() throws Exception {
+        var provider = provider();
+        IllegalArgumentException viaAnalyze = assertThrows(IllegalArgumentException.class,
+                () -> provider.analyze(new byte[4_000_001], "image/png"));
+        IllegalArgumentException viaPreflight = assertThrows(IllegalArgumentException.class,
+                () -> provider.checkInputSize(4_000_001));
+        assertEquals(viaAnalyze.getMessage(), viaPreflight.getMessage());
+        provider.checkInputSize(4_000_000);
+        verifyNoInteractions(client);
+    }
+
+    @Test
     void providerFailureIsObservableAndNeverReturnsEvidence() throws Exception {
         respond(429, "sensitive provider body must not escape");
         var exception = assertThrows(IllegalStateException.class,

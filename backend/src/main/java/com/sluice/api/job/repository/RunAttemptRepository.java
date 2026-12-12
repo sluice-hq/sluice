@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface RunAttemptRepository extends JpaRepository<RunAttempt, UUID> {
     Optional<RunAttempt> findByJobIdAndAttemptNumber(UUID jobId, int attemptNumber);
     List<RunAttempt> findByJobIdOrderByAttemptNumberAsc(UUID jobId);
+    List<RunAttempt> findByJobIdInOrderByAttemptNumberAsc(java.util.Collection<UUID> jobIds);
 }

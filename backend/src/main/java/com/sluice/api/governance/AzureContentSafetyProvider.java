@@ -76,6 +76,15 @@ public class AzureContentSafetyProvider implements ContentSafetyProvider {
     }
 
     @Override
+    public void checkInputSize(long sizeBytes) {
+        if (sizeBytes < 1 || sizeBytes > MAX_BYTES) throw unsupportedImage();
+    }
+
+    private static IllegalArgumentException unsupportedImage() {
+        return new IllegalArgumentException("Azure Content Safety requires a supported image of at most 4 MB");
+    }
+
+    @Override
     public ContentSafetyResult analyze(byte[] content, String mimeType) throws Exception {
         validateImage(content, mimeType);
         long started = System.nanoTime();
@@ -142,7 +151,7 @@ public class AzureContentSafetyProvider implements ContentSafetyProvider {
     private void validateImage(byte[] content, String mimeType) throws Exception {
         if (content == null || content.length < 1 || content.length > MAX_BYTES
                 || !Set.of("image/jpeg", "image/png", "image/webp").contains(mimeType == null ? "" : mimeType)) {
-            throw new IllegalArgumentException("Azure Content Safety requires a supported image of at most 4 MB");
+            throw unsupportedImage();
         }
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(content))) {
             var readers = ImageIO.getImageReaders(input);

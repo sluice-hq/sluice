@@ -41,6 +41,8 @@ public class ContentSafetyProcessor implements Processor {
         }
         long size = context.getCurrentResource().getSize();
         if (size < 1 || size > 50_000_000) throw new IllegalArgumentException("Governance input exceeds byte limits");
+        // Fail on the provider's own size cap before buffering up to 50 MB (same exception analyze() would throw).
+        provider.ifPresent(configured -> configured.checkInputSize(size));
         byte[] content;
         try (InputStream input = context.getCurrentResource().getInputStream()) {
             content = input.readNBytes(50_000_001);

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "pipelines")
-public class Pipeline {
+public class Pipeline extends com.sluice.api.config.AssignedIdEntity {
 
     @Id
     private UUID id;

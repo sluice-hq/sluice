@@ -7,13 +7,11 @@ import com.sluice.api.job.domain.JobStatus;
 import com.sluice.api.job.repository.JobRepository;
 import com.sluice.api.observability.DependencyHealthService;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,13 +26,10 @@ class DashboardServiceTest {
         DependencyHealthService health = mock(DependencyHealthService.class);
         when(health.current()).thenReturn(List.of());
         when(assets.countByProjectId(projectId)).thenReturn(3L);
-        when(jobs.countByProjectId(projectId)).thenReturn(4L);
         when(jobs.countJobsByStatusAndProjectId(projectId))
-                .thenReturn(List.<Object[]>of(new Object[]{JobStatus.COMPLETED, 2L}));
-        when(assets.findAllByProjectId(org.mockito.ArgumentMatchers.eq(projectId), any(Pageable.class)))
-                .thenReturn(org.springframework.data.domain.Page.empty());
-        when(jobs.findAllByProjectId(org.mockito.ArgumentMatchers.eq(projectId), any(Pageable.class)))
-                .thenReturn(org.springframework.data.domain.Page.empty());
+                .thenReturn(List.<Object[]>of(new Object[]{JobStatus.COMPLETED, 2L}, new Object[]{JobStatus.FAILED, 2L}));
+        when(assets.findTop5ByProjectIdOrderByCreatedAtDesc(projectId)).thenReturn(List.of());
+        when(jobs.findTop5ByProjectIdOrderByCreatedAtDesc(projectId)).thenReturn(List.of());
 
         DashboardResponse response = new DashboardService(assets, jobs, health)
                 .getDashboardOverview(new ProjectContext(projectId, null, true));

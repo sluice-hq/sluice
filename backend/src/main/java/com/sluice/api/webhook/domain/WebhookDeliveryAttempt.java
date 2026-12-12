@@ -6,7 +6,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "webhook_delivery_attempts")
-public class WebhookDeliveryAttempt {
+public class WebhookDeliveryAttempt extends com.sluice.api.config.AssignedIdEntity {
     @Id private UUID id;
     @Column(name = "delivery_id", nullable = false) private UUID deliveryId;
     @Column(name = "attempt_number", nullable = false) private int attemptNumber;
@@ -23,6 +23,7 @@ public class WebhookDeliveryAttempt {
         this.completedAt=completedAt; this.responseStatus=responseStatus; this.outcome=outcome;
         this.errorMessage=errorMessage == null ? null : errorMessage.substring(0, Math.min(500, errorMessage.length()));
     }
+    public UUID getId() { return id; }
     public int getAttemptNumber() { return attemptNumber; }
     public Integer getResponseStatus() { return responseStatus; }
     public String getOutcome() { return outcome; }

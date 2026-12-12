@@ -44,6 +44,23 @@ public interface StorageService {
     com.sluice.api.pipeline.MediaResource downloadFile(String fileUrl);
 
     /**
+     * Reads at most the first {@code maxBytes} bytes of a file (fewer if it is shorter). The default downloads the
+     * whole file; implementations should override it with a ranged read.
+     * @param fileUrl The URL or path of the file.
+     * @param maxBytes The maximum number of leading bytes to return.
+     * @return The leading bytes, or null if the file could not be opened.
+     */
+    default byte[] readHeader(String fileUrl, int maxBytes) throws Exception {
+        com.sluice.api.pipeline.MediaResource resource = downloadFile(fileUrl);
+        if (resource == null) return null;
+        try (java.io.InputStream input = resource.getInputStream()) {
+            return input.readNBytes(maxBytes);
+        } finally {
+            resource.cleanup();
+        }
+    }
+
+    /**
      * Generates a direct upload URL (SAS) for a file.
      * @param blobName The name of the blob to create.
      * @param contentType The expected content type.

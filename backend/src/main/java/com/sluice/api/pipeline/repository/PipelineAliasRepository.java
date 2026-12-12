@@ -10,4 +10,7 @@ import java.util.UUID;
 public interface PipelineAliasRepository extends JpaRepository<PipelineAlias, PipelineAlias.Key> {
     Optional<PipelineAlias> findByPipelineIdAndAlias(UUID pipelineId, String alias);
     List<PipelineAlias> findByPipelineId(UUID pipelineId);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "pipelineVersion")
+    List<PipelineAlias> findByPipelineIdInAndAlias(java.util.Collection<UUID> pipelineIds, String alias);
 }

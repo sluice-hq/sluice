@@ -34,7 +34,7 @@ public class ChecksumProcessor implements Processor {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         
         try (InputStream is = context.getCurrentResource().getInputStream()) {
-            byte[] buffer = new byte[8192];
+            byte[] buffer = new byte[64 * 1024];
             int bytesRead;
             while ((bytesRead = is.read(buffer)) != -1) {
                 digest.update(buffer, 0, bytesRead);

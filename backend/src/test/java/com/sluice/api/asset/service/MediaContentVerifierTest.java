@@ -77,18 +77,63 @@ class MediaContentVerifierTest {
                 () -> verifier("not an image".getBytes(StandardCharsets.US_ASCII)).verify("blob", "image/png"));
     }
 
-    private MediaContentVerifier verifier(byte[] bytes) {
+    @Test
+    void pdfAndMp4UseARangedHeaderReadInsteadOfAFullDownload() throws Exception {
+        StorageService storage = mock(StorageService.class);
+        when(storage.readHeader("blob", 4096)).thenReturn("%PDF-1.7\nbody".getBytes(StandardCharsets.US_ASCII));
+        MediaContentVerifier verifier = new MediaContentVerifier(storage,
+                new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000), 2, 10_000);
+        assertDoesNotThrow(() -> verifier.verify("blob", "application/pdf"));
+        org.mockito.Mockito.verify(storage).readHeader("blob", 4096);
+        org.mockito.Mockito.verify(storage, org.mockito.Mockito.never()).downloadFile(org.mockito.ArgumentMatchers.any());
+        when(storage.readHeader("blob", 4096)).thenThrow(new RuntimeException("boom"));
+        MediaSafetyException failure = assertThrows(MediaSafetyException.class,
+                () -> verifier.verify("blob", "video/mp4"));
+        assertEquals("Uploaded media could not be inspected", failure.getMessage());
+    }
+
+    @Test
+    void pdfMagicOnlyCountsWithinTheFirstKilobyteOfALargeHeader() {
+        byte[] late = new byte[5000];
+        System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, late, 2000, 5);
+        assertThrows(MediaSafetyException.class, () -> verifier(late).verify("blob", "application/pdf"));
+        byte[] early = new byte[5000];
+        System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, early, 1000, 5);
+        assertDoesNotThrow(() -> verifier(early).verify("blob", "application/pdf"));
+    }
+
+    @Test
+    void verifiesFileBackedImagesInPlace() throws Exception {
+        java.io.File file = java.io.File.createTempFile("verify-", ".png");
+        try {
+            java.nio.file.Files.write(file.toPath(), ImageTestFixtures.encode(12, 8, "png"));
+            StorageService storage = mock(StorageService.class);
+            when(storage.downloadFile("blob")).thenReturn(new com.sluice.api.pipeline.FileMediaResource(file, "image/png"));
+            MediaContentVerifier verifier = new MediaContentVerifier(storage,
+                    new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000), 2, 10_000);
+            assertDoesNotThrow(() -> verifier.verify("blob", "image/png"));
+            assertEquals(false, file.exists(), "temp file is cleaned up after verification");
+        } finally {
+            file.delete();
+        }
+    }
+
+    private MediaContentVerifier verifier(byte[] bytes) throws Exception {
         StorageService storage = mock(StorageService.class);
         when(storage.downloadFile("blob")).thenReturn(new StreamMediaResource(new ByteArrayInputStream(bytes), bytes.length));
+        when(storage.readHeader(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenCallRealMethod();
         return new MediaContentVerifier(storage,
                 new ImageProcessingGuard(50_000_000, 50_000_000, 40_000_000, 10_000, 30_000), 2, 10_000);
     }
 
-    private MediaContentVerifier verifier(ImageProcessingGuard guard, int permits, long timeoutMillis) {
+    private MediaContentVerifier verifier(ImageProcessingGuard guard, int permits, long timeoutMillis) throws Exception {
         StorageService storage = mock(StorageService.class);
         byte[] bytes = new byte[] { 1, 2, 3 };
         when(storage.downloadFile("blob")).thenAnswer(invocation ->
                 new StreamMediaResource(new ByteArrayInputStream(bytes), bytes.length));
+        when(storage.readHeader(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenCallRealMethod();
         return new MediaContentVerifier(storage, guard, permits, timeoutMillis);
     }
 
@@ -156,7 +201,7 @@ class MediaContentVerifierTest {
     }
 
     @Test
-    void releasesPermitAfterEverySuccessfulVerification() {
+    void releasesPermitAfterEverySuccessfulVerification() throws Exception {
         ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
         when(guard.inspect(any())).thenReturn(new ImageProcessingGuard.ImageProbe(1, 1, "png"));
         MediaContentVerifier verifier = verifier(guard, 1, 50);
@@ -166,7 +211,7 @@ class MediaContentVerifierTest {
     }
 
     @Test
-    void releasesPermitWhenInspectFails() {
+    void releasesPermitWhenInspectFails() throws Exception {
         ImageProcessingGuard guard = mock(ImageProcessingGuard.class);
         when(guard.inspect(any()))
                 .thenThrow(new IllegalArgumentException("corrupt"))

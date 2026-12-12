@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -70,7 +72,16 @@ public class PipelineService {
 
     @Transactional(readOnly = true)
     public List<PipelineSummary> list(ProjectContext context) {
-        return pipelines.findByProjectId(context.getProjectId()).stream().map(this::summary).toList();
+        List<Pipeline> owned = pipelines.findByProjectId(context.getProjectId());
+        if (owned.isEmpty()) return List.of();
+        List<UUID> ids = owned.stream().map(Pipeline::getId).toList();
+        Map<UUID, PipelineVersion> drafts = new HashMap<>();
+        for (PipelineVersion draft : versions.findByPipelineIdInAndStatus(ids, "DRAFT")) {
+            drafts.putIfAbsent(draft.getPipeline().getId(), draft);
+        }
+        Map<UUID, PipelineAlias> stableAliases = stableAliases(ids);
+        return owned.stream().map(pipeline -> summary(pipeline, drafts.get(pipeline.getId()),
+                stableAliases.get(pipeline.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -197,8 +208,11 @@ public class PipelineService {
 
     @Transactional(readOnly = true)
     public List<PublishedPipeline> getPublishedPipelines(ProjectContext context) {
-        return pipelines.findByProjectId(context.getProjectId()).stream()
-                .map(pipeline -> aliases.findByPipelineIdAndAlias(pipeline.getId(), "stable")
+        List<Pipeline> owned = pipelines.findByProjectId(context.getProjectId());
+        if (owned.isEmpty()) return List.of();
+        Map<UUID, PipelineAlias> stableAliases = stableAliases(owned.stream().map(Pipeline::getId).toList());
+        return owned.stream()
+                .map(pipeline -> Optional.ofNullable(stableAliases.get(pipeline.getId()))
                         .map(PipelineAlias::getPipelineVersion)
                         .map(version -> new PublishedPipeline(pipeline.getId(), pipeline.getSlug(), pipeline.getName(), pipeline.getDescription(),
                                 version.getId(), version.getVersionNumber(), version.getExpectedInputMimeType(),
@@ -274,10 +288,22 @@ public class PipelineService {
         return new PipelineDetail(summary(pipeline), draft, aliasViews);
     }
 
+    private Map<UUID, PipelineAlias> stableAliases(List<UUID> pipelineIds) {
+        Map<UUID, PipelineAlias> byPipeline = new HashMap<>();
+        for (PipelineAlias alias : aliases.findByPipelineIdInAndAlias(pipelineIds, "stable")) {
+            byPipeline.put(alias.getPipelineId(), alias);
+        }
+        return byPipeline;
+    }
+
     private PipelineSummary summary(Pipeline pipeline) {
         PipelineVersion draft = versions.findFirstByPipelineIdAndStatus(pipeline.getId(), "DRAFT").orElse(null);
-        Integer stable = aliases.findByPipelineIdAndAlias(pipeline.getId(), "stable")
-                .map(value -> value.getPipelineVersion().getVersionNumber()).orElse(null);
+        PipelineAlias stableAlias = aliases.findByPipelineIdAndAlias(pipeline.getId(), "stable").orElse(null);
+        return summary(pipeline, draft, stableAlias);
+    }
+
+    private PipelineSummary summary(Pipeline pipeline, PipelineVersion draft, PipelineAlias stableAlias) {
+        Integer stable = stableAlias == null ? null : stableAlias.getPipelineVersion().getVersionNumber();
         return new PipelineSummary(pipeline.getId(), pipeline.getSlug(), pipeline.getName(), pipeline.getDescription(),
                 pipeline.getStatus(), draft == null ? null : draft.getVersionNumber(),
                 draft == null ? null : draft.getRevision(), stable, pipeline.getCreatedAt(), pipeline.getUpdatedAt());

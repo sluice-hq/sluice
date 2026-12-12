@@ -7,7 +7,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "webhook_deliveries")
-public class WebhookDelivery {
+public class WebhookDelivery extends com.sluice.api.config.AssignedIdEntity {
     @Id private UUID id;
     @Column(name = "event_id", nullable = false) private UUID eventId;
     @Column(name = "endpoint_id", nullable = false) private UUID endpointId;

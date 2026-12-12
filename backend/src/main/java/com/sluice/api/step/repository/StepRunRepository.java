@@ -8,5 +8,6 @@ import java.util.UUID;
 
 public interface StepRunRepository extends JpaRepository<StepRun, UUID> {
     List<StepRun> findByJobIdOrderByStepIndexAsc(UUID jobId);
+    List<StepRun> findByJobIdInOrderByStepIndexAsc(java.util.Collection<UUID> jobIds);
     java.util.Optional<StepRun> findByJobIdAndStepId(UUID jobId, String stepId);
 }

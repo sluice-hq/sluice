@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestCorrelationFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Request-Id";
+    private static final java.util.regex.Pattern SAFE_REQUEST_ID = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final String MDC_KEY = "requestId";
     private static final Logger log = LoggerFactory.getLogger(RequestCorrelationFilter.class);
     private final MeterRegistry registry;
@@ -53,7 +54,7 @@ public class RequestCorrelationFilter extends OncePerRequestFilter {
     }
 
     private String safeRequestId(String supplied) {
-        if (supplied != null && supplied.matches("[A-Za-z0-9._-]{1,64}")) return supplied;
+        if (supplied != null && SAFE_REQUEST_ID.matcher(supplied).matches()) return supplied;
         return UUID.randomUUID().toString();
     }
 }

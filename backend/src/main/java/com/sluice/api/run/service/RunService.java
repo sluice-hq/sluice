@@ -133,7 +133,7 @@ public class RunService {
 
     @Transactional(readOnly = true)
     public Page<RunResponse> list(ProjectContext context, Pageable pageable, RunFilters filters) {
-        return jobRepository.searchRuns(
+        Page<Job> page = jobRepository.searchRuns(
                 context.getProjectId(),
                 filters.status() != null, filters.status() == null ? com.sluice.api.job.domain.JobStatus.QUEUED : filters.status(),
                 filters.pipeline() != null, filters.pipeline() == null ? "" : filters.pipeline(),
@@ -141,12 +141,15 @@ public class RunService {
                 filters.to() != null, filters.to() == null ? Instant.EPOCH : filters.to(),
                 filters.governanceOnly(),
                 filters.decision() != null, filters.decision() == null ? com.sluice.api.governance.GovernanceDecisionValue.ALLOW : filters.decision(),
-                pageable).map(job -> toResponse(job, context));
+                pageable);
+        return new org.springframework.data.domain.PageImpl<>(
+                toResponses(page.getContent(), context), page.getPageable(), page.getTotalElements());
     }
 
     @Transactional(readOnly = true)
     public Optional<RunResponse> get(UUID id, ProjectContext context) {
-        return jobRepository.findByIdAndProjectId(id, context.getProjectId()).map(job -> toResponse(job, context));
+        return jobRepository.findByIdAndProjectId(id, context.getProjectId())
+                .map(job -> toResponses(List.of(job), context).get(0));
     }
 
     @Transactional(readOnly = true)
@@ -158,38 +161,69 @@ public class RunService {
                 .toList();
     }
 
-    private RunResponse toResponse(Job job, ProjectContext context) {
-        PipelineVersion version = job.getPipelineVersionId() == null ? null
-                : versions.findById(job.getPipelineVersionId()).orElse(null);
-        RunResponse.PipelineReference pipeline = version == null ? null
-                : new RunResponse.PipelineReference(version.getPipeline().getSlug(), version.getVersionNumber());
-        List<RunResponse.StepResponse> plannedSteps = steps.findByJobIdOrderByStepIndexAsc(job.getId()).stream()
-                .map(RunResponse.StepResponse::from).toList();
-        List<AssetResponse> outputs = assets.findByProducingJobIdAndProjectId(job.getId(), context.getProjectId()).stream()
-                .map(AssetResponse::from)
-                .toList();
-        Long queueWait = job.getProcessingStartedAt() == null ? null
-                : java.time.Duration.between(job.getQueuedAt(), job.getProcessingStartedAt()).toMillis();
-        Long processing = job.getProcessingStartedAt() == null || job.getProcessingCompletedAt() == null ? null
-                : java.time.Duration.between(job.getProcessingStartedAt(), job.getProcessingCompletedAt()).toMillis();
-        List<RunResponse.AttemptResponse> attemptResponses = attempts == null ? List.of()
-                : attempts.findByJobIdOrderByAttemptNumberAsc(job.getId()).stream()
-                .map(attempt -> new RunResponse.AttemptResponse(attempt.getAttemptNumber(), attempt.getStatus(),
-                        attempt.getStartedAt(), attempt.getCompletedAt(), attempt.getErrorCode() == null ? null
-                        : new RunResponse.ErrorResponse(attempt.getErrorCode(), attempt.getErrorMessage()),
-                        attempt.getTransientFailure())).toList();
-        RunResponse.GovernanceResponse governance = governanceDecisions == null ? null
-                : governanceDecisions.latest(job.getId()).map(decision -> new RunResponse.GovernanceResponse(
-                        decision.getDecision().name(), decision.getPolicyVersion(), decision.getProvider(),
-                        decision.getModelVersion(), decision.getCategoryScores(), decision.getReasonCodes()))
-                .orElse(null);
-        return new RunResponse(job.getId(), job.getStatus().name(),
-                pipeline,
-                job.getAssetId(), plannedSteps, outputs, job.getCreatedAt(), job.getUpdatedAt(),
-                new RunResponse.Metrics(queueWait, processing, job.getInputBytes(), job.getOutputBytes(),
-                        job.getBytesSaved(), job.getCompressionRatio()),
-                job.getErrorCode() == null ? null : new RunResponse.ErrorResponse(job.getErrorCode(), job.getErrorMessage()),
-                attemptResponses, governance);
+    /** Builds responses for a whole page with one query per relation instead of several per run. */
+    private List<RunResponse> toResponses(List<Job> jobList, ProjectContext context) {
+        if (jobList.isEmpty()) return List.of();
+        List<UUID> jobIds = jobList.stream().map(Job::getId).toList();
+        List<UUID> versionIds = jobList.stream().map(Job::getPipelineVersionId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        java.util.Map<UUID, PipelineVersion> versionById = new java.util.HashMap<>();
+        if (!versionIds.isEmpty()) {
+            for (PipelineVersion version : versions.findAllWithPipelineByIdIn(versionIds)) {
+                versionById.put(version.getId(), version);
+            }
+        }
+        java.util.Map<UUID, List<StepRun>> stepsByJob = new java.util.HashMap<>();
+        for (StepRun step : steps.findByJobIdInOrderByStepIndexAsc(jobIds)) {
+            stepsByJob.computeIfAbsent(step.getJobId(), key -> new ArrayList<>()).add(step);
+        }
+        java.util.Map<UUID, List<Asset>> outputsByJob = new java.util.HashMap<>();
+        for (Asset asset : assets.findByProducingJobIdInAndProjectId(jobIds, context.getProjectId())) {
+            outputsByJob.computeIfAbsent(asset.getProducingJobId(), key -> new ArrayList<>()).add(asset);
+        }
+        java.util.Map<UUID, List<com.sluice.api.job.domain.RunAttempt>> attemptsByJob = new java.util.HashMap<>();
+        if (attempts != null) {
+            for (com.sluice.api.job.domain.RunAttempt attempt : attempts.findByJobIdInOrderByAttemptNumberAsc(jobIds)) {
+                attemptsByJob.computeIfAbsent(attempt.getJobId(), key -> new ArrayList<>()).add(attempt);
+            }
+        }
+        java.util.Map<UUID, com.sluice.api.governance.GovernanceDecision> latestGovernance =
+                governanceDecisions == null ? java.util.Map.of() : governanceDecisions.latestByJobIds(jobIds);
+
+        List<RunResponse> responses = new ArrayList<>(jobList.size());
+        for (Job job : jobList) {
+            PipelineVersion version = job.getPipelineVersionId() == null ? null
+                    : versionById.get(job.getPipelineVersionId());
+            RunResponse.PipelineReference pipeline = version == null ? null
+                    : new RunResponse.PipelineReference(version.getPipeline().getSlug(), version.getVersionNumber());
+            List<RunResponse.StepResponse> plannedSteps = stepsByJob.getOrDefault(job.getId(), List.of()).stream()
+                    .map(RunResponse.StepResponse::from).toList();
+            List<AssetResponse> outputs = outputsByJob.getOrDefault(job.getId(), List.of()).stream()
+                    .map(AssetResponse::from)
+                    .toList();
+            Long queueWait = job.getProcessingStartedAt() == null ? null
+                    : java.time.Duration.between(job.getQueuedAt(), job.getProcessingStartedAt()).toMillis();
+            Long processing = job.getProcessingStartedAt() == null || job.getProcessingCompletedAt() == null ? null
+                    : java.time.Duration.between(job.getProcessingStartedAt(), job.getProcessingCompletedAt()).toMillis();
+            List<RunResponse.AttemptResponse> attemptResponses = attemptsByJob.getOrDefault(job.getId(), List.of()).stream()
+                    .map(attempt -> new RunResponse.AttemptResponse(attempt.getAttemptNumber(), attempt.getStatus(),
+                            attempt.getStartedAt(), attempt.getCompletedAt(), attempt.getErrorCode() == null ? null
+                            : new RunResponse.ErrorResponse(attempt.getErrorCode(), attempt.getErrorMessage()),
+                            attempt.getTransientFailure())).toList();
+            com.sluice.api.governance.GovernanceDecision decision = latestGovernance.get(job.getId());
+            RunResponse.GovernanceResponse governance = decision == null ? null
+                    : new RunResponse.GovernanceResponse(
+                            decision.getDecision().name(), decision.getPolicyVersion(), decision.getProvider(),
+                            decision.getModelVersion(), decision.getCategoryScores(), decision.getReasonCodes());
+            responses.add(new RunResponse(job.getId(), job.getStatus().name(),
+                    pipeline,
+                    job.getAssetId(), plannedSteps, outputs, job.getCreatedAt(), job.getUpdatedAt(),
+                    new RunResponse.Metrics(queueWait, processing, job.getInputBytes(), job.getOutputBytes(),
+                            job.getBytesSaved(), job.getCompressionRatio()),
+                    job.getErrorCode() == null ? null : new RunResponse.ErrorResponse(job.getErrorCode(), job.getErrorMessage()),
+                    attemptResponses, governance));
+        }
+        return responses;
     }
 
     private void createPlannedSteps(Job job, JsonNode definition) {

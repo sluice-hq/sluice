@@ -17,7 +17,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "step_run_attempts", uniqueConstraints = @UniqueConstraint(
         name = "step_run_attempts_step_number_unique", columnNames = {"step_run_id", "attempt_number"}))
-public class StepRunAttempt {
+public class StepRunAttempt extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
 

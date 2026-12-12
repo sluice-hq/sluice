@@ -18,6 +18,7 @@ import java.util.UUID;
 public interface AssetRepository extends JpaRepository<Asset, UUID> {
     Optional<Asset> findByIdAndProjectId(UUID id, UUID projectId);
     Page<Asset> findAllByProjectId(UUID projectId, Pageable pageable);
+    java.util.List<Asset> findTop5ByProjectIdOrderByCreatedAtDesc(UUID projectId);
     @Query("""
             SELECT asset FROM Asset asset
             WHERE asset.projectId = :projectId
@@ -48,6 +49,7 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
             Pageable pageable);
     long countByProjectId(UUID projectId);
     java.util.List<Asset> findByProducingJobIdAndProjectId(UUID producingJobId, UUID projectId);
+    java.util.List<Asset> findByProducingJobIdInAndProjectId(java.util.Collection<UUID> producingJobIds, UUID projectId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """

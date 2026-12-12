@@ -11,9 +11,11 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageInputStreamImpl;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.util.Iterator;
 
 @Component
@@ -50,7 +52,16 @@ public class ImageProcessingGuard {
             throw new IllegalArgumentException("Image input exceeds the configured byte limit");
         }
         long started = System.nanoTime();
-        try (InputStream input = resource.getInputStream(); ImageInputStream imageInput = ImageIO.createImageInputStream(input)) {
+        InputStream input = null;
+        ImageInputStream imageInput = null;
+        try {
+            if (resource instanceof FileMediaResource fileResource) {
+                // A File-backed stream reads in place; the InputStream overload would spool a temp copy.
+                imageInput = new UnknownLengthFileImageInputStream(fileResource.getFile());
+            } else {
+                input = resource.getInputStream();
+                imageInput = ImageIO.createImageInputStream(input);
+            }
             if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
             Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
             if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
@@ -72,6 +83,12 @@ public class ImageProcessingGuard {
             } finally {
                 reader.dispose();
             }
+        } finally {
+            try {
+                if (imageInput != null) imageInput.close();
+            } finally {
+                if (input != null) input.close();
+            }
         }
     }
 
@@ -82,37 +99,50 @@ public class ImageProcessingGuard {
      */
     public ImageProbe inspect(InputStream input) {
         try (ImageInputStream imageInput = ImageIO.createImageInputStream(input)) {
-            if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
-            Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
-            if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
-            ImageReader reader = readers.next();
-            try {
-                int width;
-                int height;
-                try {
-                    reader.setInput(imageInput, false, true);
-                    width = reader.getWidth(0);
-                    height = reader.getHeight(0);
-                } catch (IOException | RuntimeException exception) {
-                    throw new IllegalArgumentException("Image input cannot be inspected");
-                }
-                validateDimensions(width, height);
-                int step = (int) Math.max(1, Math.ceil(Math.sqrt((double) width * height / PROBE_TARGET_PIXELS)));
-                ImageReadParam param = reader.getDefaultReadParam();
-                param.setSourceSubsampling(step, step, 0, 0);
-                BufferedImage image;
-                try {
-                    image = reader.read(0, param);
-                } catch (IOException | RuntimeException exception) {
-                    throw new IllegalArgumentException("Image input cannot be decoded");
-                }
-                if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
-                return new ImageProbe(width, height, reader.getFormatName());
-            } finally {
-                reader.dispose();
-            }
+            return inspectStream(imageInput);
         } catch (IOException exception) {
             throw new IllegalArgumentException("Image input cannot be inspected");
+        }
+    }
+
+    /** Same as {@link #inspect(InputStream)} but reads the file in place instead of spooling a temp copy. */
+    public ImageProbe inspectFile(java.io.File file) {
+        try (ImageInputStream imageInput = new UnknownLengthFileImageInputStream(file)) {
+            return inspectStream(imageInput);
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Image input cannot be inspected");
+        }
+    }
+
+    private ImageProbe inspectStream(ImageInputStream imageInput) throws IOException {
+        if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
+        Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
+        if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
+        ImageReader reader = readers.next();
+        try {
+            int width;
+            int height;
+            try {
+                reader.setInput(imageInput, false, true);
+                width = reader.getWidth(0);
+                height = reader.getHeight(0);
+            } catch (IOException | RuntimeException exception) {
+                throw new IllegalArgumentException("Image input cannot be inspected");
+            }
+            validateDimensions(width, height);
+            int step = (int) Math.max(1, Math.ceil(Math.sqrt((double) width * height / PROBE_TARGET_PIXELS)));
+            ImageReadParam param = reader.getDefaultReadParam();
+            param.setSourceSubsampling(step, step, 0, 0);
+            BufferedImage image;
+            try {
+                image = reader.read(0, param);
+            } catch (IOException | RuntimeException exception) {
+                throw new IllegalArgumentException("Image input cannot be decoded");
+            }
+            if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
+            return new ImageProbe(width, height, reader.getFormatName());
+        } finally {
+            reader.dispose();
         }
     }
 
@@ -144,6 +174,50 @@ public class ImageProcessingGuard {
             return file.getContentType();
         }
         return context.getAsset() == null ? null : context.getAsset().getContentType();
+    }
+
+    /**
+     * Reads a file in place, like the stream {@code ImageIO.createImageInputStream(File)} returns, but reports an
+     * unknown length ({@code -1}) exactly like the stream-backed ImageIO input used before. Readers such as the WebP
+     * one consult {@code length()}, so a real length would change which files they accept (e.g. trailing bytes).
+     */
+    private static final class UnknownLengthFileImageInputStream extends ImageInputStreamImpl {
+        private final RandomAccessFile file;
+
+        UnknownLengthFileImageInputStream(java.io.File source) throws IOException {
+            this.file = new RandomAccessFile(source, "r");
+        }
+
+        @Override
+        public int read() throws IOException {
+            checkClosed();
+            bitOffset = 0;
+            int value = file.read();
+            if (value != -1) streamPos++;
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            checkClosed();
+            bitOffset = 0;
+            int read = file.read(buffer, offset, length);
+            if (read != -1) streamPos += read;
+            return read;
+        }
+
+        @Override
+        public void seek(long position) throws IOException {
+            checkClosed();
+            super.seek(position);
+            file.seek(position);
+        }
+
+        @Override
+        public void close() throws IOException {
+            super.close();
+            file.close();
+        }
     }
 
     public record DecodedImage(BufferedImage image, int width, int height, long bytes, String mimeType) {}

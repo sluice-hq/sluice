@@ -1,6 +1,7 @@
 package com.sluice.api.asset.service;
 
 import com.sluice.api.config.MediaSafetyException;
+import com.sluice.api.pipeline.FileMediaResource;
 import com.sluice.api.pipeline.MediaResource;
 import com.sluice.api.pipeline.image.ImageProcessingGuard;
 import com.sluice.api.storage.StorageService;
@@ -48,17 +49,31 @@ public class MediaContentVerifier {
                 && !"video/mp4".equals(contentType)) {
             throw unsupported("Uploaded media type has no content verifier");
         }
+        if (!IMAGE_TYPES.contains(contentType)) {
+            // PDF and MP4 are decided by the first few KB, so a ranged read replaces downloading the whole blob.
+            try {
+                byte[] header = storage.readHeader(storageUrl, HEADER_LIMIT);
+                if (header == null) throw unsupported("Uploaded media could not be inspected");
+                boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);
+                if (!valid) throw unsupported("Uploaded bytes do not match the declared media type");
+                return;
+            } catch (MediaSafetyException exception) {
+                throw exception;
+            } catch (Exception exception) {
+                throw unsupported("Uploaded media could not be inspected");
+            }
+        }
         MediaResource resource = storage.downloadFile(storageUrl);
         if (resource == null) {
             throw unsupported("Uploaded media could not be inspected");
         }
-        try (InputStream input = resource.getInputStream()) {
-            if (IMAGE_TYPES.contains(contentType)) {
-                inspectImage(input);
+        try {
+            if (resource instanceof FileMediaResource fileResource) {
+                inspectImage(null, fileResource.getFile());
             } else {
-                byte[] header = input.readNBytes(HEADER_LIMIT);
-                boolean valid = "application/pdf".equals(contentType) ? isPdf(header) : isMp4(header);
-                if (!valid) throw unsupported("Uploaded bytes do not match the declared media type");
+                try (InputStream input = resource.getInputStream()) {
+                    inspectImage(input, null);
+                }
             }
         } catch (MediaSafetyException exception) {
             throw exception;
@@ -69,10 +84,10 @@ public class MediaContentVerifier {
         }
     }
 
-    private void inspectImage(InputStream input) {
+    private void inspectImage(InputStream input, java.io.File file) {
         acquireImagePermit();
         try {
-            imageGuard.inspect(input);
+            if (file != null) imageGuard.inspectFile(file); else imageGuard.inspect(input);
         } catch (ImageProcessingGuard.ImageLimitExceededException exception) {
             throw unsupported("Uploaded image dimensions exceed the configured safety limits");
         } catch (IllegalArgumentException exception) {

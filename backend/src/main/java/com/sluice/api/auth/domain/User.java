@@ -8,7 +8,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "users")
-public class User {
+public class User extends com.sluice.api.config.AssignedIdEntity {
 
     @Id
     private UUID id;

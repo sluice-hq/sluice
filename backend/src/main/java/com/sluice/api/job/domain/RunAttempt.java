@@ -10,7 +10,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "run_attempts")
-public class RunAttempt {
+public class RunAttempt extends com.sluice.api.config.AssignedIdEntity {
     @Id
     private UUID id;
     @Column(name = "job_id", nullable = false)

@@ -7,8 +7,6 @@ import com.sluice.api.dashboard.dto.DashboardResponse;
 import com.sluice.api.asset.dto.AssetResponse;
 import com.sluice.api.job.dto.JobResponse;
 import org.springframework.stereotype.Service;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import java.util.List;
 import java.util.stream.Collectors;
 import com.sluice.api.auth.domain.ProjectContext;
@@ -30,7 +28,7 @@ public class DashboardService {
     public DashboardResponse getDashboardOverview(ProjectContext context) {
         java.util.UUID projectId = context.getProjectId();
         long totalAssets = assetRepository.countByProjectId(projectId);
-        long totalJobs = jobRepository.countByProjectId(projectId);
+        long totalJobs = 0;
         
         long runningJobs = 0;
         long queuedJobs = 0;
@@ -41,6 +39,7 @@ public class DashboardService {
         for (Object[] row : statusCounts) {
             JobStatus status = (JobStatus) row[0];
             long count = ((Number) row[1]).longValue();
+            totalJobs += count;
             switch (status) {
                 case RUNNING -> runningJobs = count;
                 case QUEUED, RETRY_WAIT -> queuedJobs += count;
@@ -50,14 +49,12 @@ public class DashboardService {
             }
         }
 
-        List<AssetResponse> recentAssets = assetRepository.findAllByProjectId(
-                        projectId, PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt")))
+        List<AssetResponse> recentAssets = assetRepository.findTop5ByProjectIdOrderByCreatedAtDesc(projectId)
                 .stream()
                 .map(AssetResponse::from)
                 .collect(Collectors.toList());
 
-        List<JobResponse> recentJobs = jobRepository.findAllByProjectId(
-                        projectId, PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt")))
+        List<JobResponse> recentJobs = jobRepository.findTop5ByProjectIdOrderByCreatedAtDesc(projectId)
                 .stream()
                 .map(job -> new JobResponse(
                         job.getId(),

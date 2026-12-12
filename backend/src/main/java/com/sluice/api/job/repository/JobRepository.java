@@ -17,6 +17,7 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     java.util.Optional<Job> findByIdAndProjectId(UUID id, UUID projectId);
     org.springframework.data.domain.Page<Job> findAllByProjectId(UUID projectId, org.springframework.data.domain.Pageable pageable);
+    java.util.List<Job> findTop5ByProjectIdOrderByCreatedAtDesc(UUID projectId);
     @org.springframework.data.jpa.repository.Query("""
             select j from Job j
             where j.projectId = :projectId
