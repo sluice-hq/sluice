@@ -6,18 +6,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 @Component
 @ConditionalOnApiRuntime
 public class AuthAbuseGuard {
+    private static final Pattern IPV6_LITERAL = Pattern.compile("[0-9A-Fa-f:.]{2,45}");
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     private final AtomicLong checks = new AtomicLong();
     private final AuthAuditService audit;
@@ -60,20 +65,23 @@ public class AuthAbuseGuard {
     public void check(Operation operation, String client, String subject) {
         long now = clock.millis();
         if ((checks.incrementAndGet() & 63) == 0 || windows.size() >= maxEntries) cleanup(now);
-        enforce(operation, "client", client, subject, now);
-        enforce(operation, "subject", subject, subject, now);
+        enforce(operation, "client", clientBucket(client), client, subject, now);
+        enforce(operation, "subject", subject, subject, subject, now);
     }
 
-    private void enforce(Operation operation, String dimension, String value, String auditSubject, long now) {
-        String key = operation.name() + ':' + dimension + ':' + digest(normalize(value));
+    private void enforce(Operation operation, String dimension, String keyValue, String value, String auditSubject,
+                         long now) {
+        String key = operation.name() + ':' + dimension + ':' + digest(normalize(keyValue));
         // A full table must never lock out new legitimate clients: whoever can mint client keys could
         // otherwise fill it and deny service. Make room by dropping the oldest windows instead.
         if (windows.size() >= maxEntries && !windows.containsKey(key)) evictOldest();
+        int limit = limit(operation);
         Window window = windows.compute(key, (ignored, current) -> {
-            if (current == null || current.startedAt + windowMillis <= now) return new Window(now, 1);
-            return new Window(current.startedAt, current.count + 1);
+            if (current == null || current.startedAt + windowMillis <= now) return new Window(now, 1, 1 > limit);
+            int count = current.count + 1;
+            return new Window(current.startedAt, count, count > limit);
         });
-        if (window.count > limit(operation)) {
+        if (window.limited) {
             audit.record(operation.auditType, "rate_limited", auditSubject, value);
             throw new AuthRateLimitException((window.startedAt + windowMillis - now + 999) / 1000);
         }
@@ -103,16 +111,19 @@ public class AuthAbuseGuard {
         int size = windows.size();
         if (size < maxEntries) return;
         int toEvict = size - maxEntries + Math.max(1, maxEntries / 100);
-        PriorityQueue<Map.Entry<String, Long>> oldest =
-                new PriorityQueue<>(toEvict + 1, Map.Entry.<String, Long>comparingByValue().reversed());
+        // Keep the toEvict best victims: windows still under their limit before rate-limited ones, so a flood of
+        // fresh keys cannot reset a client or account that is currently blocked; oldest first within each group.
+        Comparator<Victim> preference = Comparator.comparing(Victim::limited).thenComparingLong(Victim::startedAt);
+        PriorityQueue<Victim> victims = new PriorityQueue<>(toEvict + 1, preference.reversed());
         for (Map.Entry<String, Window> entry : windows.entrySet()) {
-            oldest.add(Map.entry(entry.getKey(), entry.getValue().startedAt));
-            if (oldest.size() > toEvict) oldest.poll();
+            Window window = entry.getValue();
+            victims.add(new Victim(entry.getKey(), window.startedAt, window.limited));
+            if (victims.size() > toEvict) victims.poll();
         }
-        for (Map.Entry<String, Long> victim : oldest) {
+        for (Victim victim : victims) {
             // Remove only if the window is unchanged since the scan, so a window that was just renewed survives.
-            windows.computeIfPresent(victim.getKey(),
-                    (ignored, current) -> current.startedAt == victim.getValue() ? null : current);
+            windows.computeIfPresent(victim.key(),
+                    (ignored, current) -> current.startedAt == victim.startedAt() ? null : current);
         }
     }
 
@@ -129,7 +140,27 @@ public class AuthAbuseGuard {
         }
     }
 
-    private record Window(long startedAt, int count) {}
+    /**
+     * Per-client limits group IPv6 addresses by /64, the smallest block an ISP or cloud usually assigns, so one
+     * host cannot mint a fresh limit per address. IPv4 and non-IP peers are used as they are. Audit records keep
+     * the full address.
+     */
+    static String clientBucket(String client) {
+        if (client == null || client.indexOf(':') < 0 || !IPV6_LITERAL.matcher(client).matches()) return client;
+        try {
+            // The pattern admits only IPv6 literal characters, so this parses and never resolves a hostname.
+            InetAddress address = InetAddress.getByName(client);
+            if (!(address instanceof Inet6Address)) return client;
+            byte[] bytes = address.getAddress();
+            return HexFormat.of().formatHex(bytes, 0, 8) + "::/64";
+        } catch (Exception exception) {
+            return client;
+        }
+    }
+
+    private record Window(long startedAt, int count, boolean limited) {}
+
+    private record Victim(String key, long startedAt, boolean limited) {}
 
     public enum Operation {
         SIGNUP("signup"), LOGIN("login"), VERIFICATION_REQUEST("verification_request"),

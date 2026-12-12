@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -86,14 +87,53 @@ class AuthAbuseGuardTest {
         SteppingClock clock = new SteppingClock();
         AuthAbuseGuard guard = new AuthAbuseGuard(mock(AuthAuditService.class), clock, 3600, 100, 2, 2, 2, 2, 2);
         assertDoesNotThrow(() -> guard.check(LOGIN, "oldest-client", "oldest@example.com"));
-        assertDoesNotThrow(() -> guard.check(LOGIN, "oldest-client", "oldest@example.com"));
-        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "oldest-client", "oldest@example.com"));
         fillTable(guard, clock, 49);
         clock.step();
         assertDoesNotThrow(() -> guard.check(LOGIN, "overflow-client", "overflow@example.com"));
 
         // oldest-client's window started first, so making room dropped it and it starts a fresh count.
         assertDoesNotThrow(() -> guard.check(LOGIN, "oldest-client", "oldest@example.com"));
+        assertDoesNotThrow(() -> guard.check(LOGIN, "oldest-client", "oldest@example.com"));
+    }
+
+    @Test
+    void overflowNeverResetsARateLimitedWindow() {
+        SteppingClock clock = new SteppingClock();
+        AuthAbuseGuard guard = new AuthAbuseGuard(mock(AuthAuditService.class), clock, 3600, 100, 2, 2, 2, 2, 2);
+        // One client blocked by its own count, and one account blocked by attempts from several clients.
+        assertDoesNotThrow(() -> guard.check(LOGIN, "blocked-client", "s1@example.com"));
+        assertDoesNotThrow(() -> guard.check(LOGIN, "blocked-client", "s2@example.com"));
+        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "blocked-client", "s3@example.com"));
+        assertDoesNotThrow(() -> guard.check(LOGIN, "c1", "victim@example.com"));
+        assertDoesNotThrow(() -> guard.check(LOGIN, "c2", "victim@example.com"));
+        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "c3", "victim@example.com"));
+        // A flood of fresh keys overflows the table several times over.
+        fillTable(guard, clock, 300);
+
+        // The blocked client and the targeted account are still blocked: only unblocked windows were evicted.
+        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "blocked-client", "other@example.com"));
+        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "fresh-client", "victim@example.com"));
+    }
+
+    @Test
+    void ipv6ClientsShareOneLimitPerSlash64() {
+        AuthAbuseGuard guard = new AuthAbuseGuard(mock(AuthAuditService.class), new SteppingClock(),
+                3600, 100, 2, 2, 2, 2, 2);
+        assertDoesNotThrow(() -> guard.check(LOGIN, "2001:db8:1:2::1", "a@example.com"));
+        assertDoesNotThrow(() -> guard.check(LOGIN, "2001:db8:1:2:ffff::9", "b@example.com"));
+        assertThrows(AuthRateLimitException.class, () -> guard.check(LOGIN, "2001:db8:1:2::abcd", "c@example.com"));
+        // A different /64 has its own window.
+        assertDoesNotThrow(() -> guard.check(LOGIN, "2001:db8:1:3::1", "d@example.com"));
+    }
+
+    @Test
+    void clientBucketKeepsIpv4AndNonAddressesUnchanged() {
+        assertEquals("203.0.113.7", AuthAbuseGuard.clientBucket("203.0.113.7"));
+        assertEquals("test-client-1", AuthAbuseGuard.clientBucket("test-client-1"));
+        assertEquals("unknown", AuthAbuseGuard.clientBucket("unknown"));
+        assertEquals("20010db800010002::/64", AuthAbuseGuard.clientBucket("2001:db8:1:2::5"));
+        // IPv4-mapped IPv6 is the IPv4 client itself.
+        assertEquals("::ffff:203.0.113.7", AuthAbuseGuard.clientBucket("::ffff:203.0.113.7"));
     }
 
     private static int trackedWindows(AuthAbuseGuard guard) {

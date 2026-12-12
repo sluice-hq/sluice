@@ -17,6 +17,9 @@ class ProductionEdgeConfigurationTest {
                     try {
                         context.getEnvironment().getPropertySources().addLast(new ResourcePropertySource(
                                 new ClassPathResource("application-production.properties")));
+                        // Base defaults sit below the profile, as Spring Boot orders them.
+                        context.getEnvironment().getPropertySources().addLast(new ResourcePropertySource(
+                                new ClassPathResource("application.properties")));
                     } catch (java.io.IOException exception) {
                         throw new IllegalStateException(exception);
                     }
@@ -59,5 +62,11 @@ class ProductionEdgeConfigurationTest {
         productionRunner().run(context -> assertThat(
                 context.getEnvironment().getProperty("management.endpoints.web.exposure.include"))
                 .isEqualTo("health,info"));
+    }
+
+    @Test
+    void forwardedHeadersAreNeverAppliedByTheServer() {
+        productionRunner().run(context -> assertThat(
+                context.getEnvironment().getProperty("server.forward-headers-strategy")).isEqualTo("none"));
     }
 }
