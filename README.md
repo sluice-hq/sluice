@@ -1,108 +1,105 @@
 <p align="center">
-  <img src="frontend/public/logo-4.png" width="220" alt="Sluice">
+  <img src="frontend/public/logo-4.png" width="200" alt="Sluice logo">
 </p>
 
-# Sluice
+<h1 align="center">Sluice</h1>
 
-[![CI](https://github.com/sluice-hq/sluice/actions/workflows/ci.yml/badge.svg)](https://github.com/sluice-hq/sluice/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+<p align="center">
+  <strong>API-first media processing with an audit trail.</strong><br>
+  Upload once, run a versioned pipeline, and keep a durable record of every step and decision.
+</p>
 
-Sluice is an API-first media-processing platform. Applications upload media directly to object storage, start an asynchronous run against an immutable pipeline version, and retrieve durable run and output data. The Next.js dashboard is the control plane for projects, API keys, processors, pipelines, and operational inspection.
+<p align="center">
+  <a href="https://github.com/sluice-hq/sluice/actions/workflows/ci.yml"><img src="https://github.com/sluice-hq/sluice/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/Java-17-orange.svg" alt="Java 17">
+  <img src="https://img.shields.io/badge/Node.js-24_LTS-green.svg" alt="Node.js 24 LTS">
+</p>
 
-The repository provides a verified local product flow and a locally validated Terraform foundation for Azure. No hosted deployment has been applied or verified yet.
+---
 
-## Capabilities
+Your application uploads an image straight to object storage, asks Sluice to run a pipeline on it, and gets back the processed output plus a permanent record of what happened: which pipeline version ran, what each step found, and whether content was allowed, sent for review or blocked.
 
-- Project-scoped JWT and API-key access, one-time API-key reveal, hash-only key storage, revocation, and an HttpOnly dashboard session.
-- Direct Azure Blob Storage or Azurite uploads with completion verification and short-lived download URLs.
-- Versioned processor releases; revision-checked pipeline drafts; immutable published versions and aliases; contract validation before publication and execution.
-- Durable asynchronous runs with PostgreSQL-backed outbox delivery, RabbitMQ locally and Azure Service Bus in production, idle-safe retry recovery, step facts, output provenance, Server-Sent Events, and signed terminal webhooks.
-- Deterministic local media-governance decisions with persisted allow/review/block evidence, plus an Azure AI Content Safety adapter awaiting live Azure provisioning and verification.
-- Email verification and password recovery with hashed, expiring, single-use link tokens, an encrypted PostgreSQL email outbox, bounded retries, local email capture and an Azure Communication Services Email adapter.
-- Processor market, searchable guided and JSON pipeline authoring with descriptive starter flows and enabled-release safeguards, first-run checklist, API Quick Start, pipeline test console, and asset/run/governance inspection.
-- Local Prometheus and Grafana monitoring, plus backend, integration, API-smoke, and Playwright browser verification.
+Pipelines are built from versioned processors (validate, resize, strip metadata, convert to WebP, content-safety checks) and are immutable once published, so every result can be traced back to exactly the code and settings that produced it. A Next.js dashboard manages projects, API keys, processors and pipelines and lets you inspect assets, runs and decisions.
 
-## Architecture
+> **Status:** the full product runs and is tested locally. The Azure deployment is defined in Terraform and validated offline, but **nothing has been deployed to Azure yet**. See [Deployment](#deployment).
 
-```mermaid
-flowchart LR
-    App[Developer application] -->|API key| API[Spring Boot API]
-    Browser[Dashboard browser] -->|HttpOnly session cookie| BFF[Next.js BFF]
-    BFF -->|Server-side JWT and project context| API
-    API -->|Run and outbox transaction| DB[(PostgreSQL)]
-    DB --> Dispatcher[Outbox dispatcher]
-    Dispatcher --> Queue[Broker: RabbitMQ locally / Service Bus on Azure]
-    Queue --> Worker[Processing worker]
-    API -->|Scoped URLs and verification| Blob[Azure Blob Storage / Azurite]
-    App -->|Direct upload with scoped URL| Blob
-    Worker --> Blob
-    Worker --> DB
-```
+## Contents
 
-The API commits each run and its queue event together in PostgreSQL. The outbox dispatcher publishes pending work to the broker, and workers process media and persist results. The dashboard's backend-for-frontend keeps the JWT server-side, so browser JavaScript receives only the HttpOnly session cookie.
+- [Features](#features)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Using the API](#using-the-api)
+- [Processors](#processors)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Security](#security)
+- [Repository layout](#repository-layout)
+- [License](#license)
 
-| Responsibility | Local implementation | Azure target architecture |
-|---|---|---|
-| API and worker | Combined source runtime or separate production-like containers | Separate Azure Container Apps |
-| Dashboard | Next.js | Azure Container App |
-| Durable data | PostgreSQL 16 | Azure Database for PostgreSQL Flexible Server |
-| Media | Azurite | Private Azure Blob Storage |
-| Queue | RabbitMQ | Azure Service Bus |
-| Media governance | Deterministic local provider | Azure AI Content Safety |
-| Authentication email | Bounded in-memory capture | Azure Communication Services Email |
-| Observability | Actuator, Prometheus, Grafana | Azure Monitor and Application Insights |
+## Features
 
-RabbitMQ remains the local broker. The production profile selects Azure Service Bus with Managed Identity, explicit peek-lock settlement, duplicate detection keyed by durable outbox event, dead-letter handling, and queue-driven worker scaling. Neither adapter changes the durable run state machine.
+**Processing**
+- Versioned processor releases with typed input/output contracts and configuration schemas.
+- Pipeline drafts with revision checks, immutable published versions, and aliases such as `stable`.
+- Asynchronous runs with a transactional outbox, automatic retries and stuck-run recovery.
+- Per-step facts and output provenance stored durably in PostgreSQL.
 
-## Processors
+**Integration**
+- Direct-to-storage uploads with short-lived scoped URLs, verified on completion.
+- Run status by polling, Server-Sent Events, or signed webhooks (retried for about five hours).
+- Optional `externalSubjectId` / `externalReference` fields to link assets to records in your own system.
+- Generated OpenAPI contract and a typed [reference client](examples/marketplace/README.md).
 
-Built-in processor releases cover validation, image metadata, checksums, resize, metadata stripping, WebP conversion, and content-safety governance. Processor definitions declare versioned input/output contracts and configuration schemas; pipeline steps pin an exact release.
+**Content governance**
+- `ALLOW`, `REVIEW` or `BLOCK` decisions stored with their evidence.
+- Deterministic local provider for testing; Azure AI Content Safety adapter for hosted use (not yet verified live).
 
-| Processor | Current behavior |
-|---|---|
-| `mime-validation` | Sniffs content with Java's built-in detector, then applies exact MIME or explicit wildcard rules. |
-| `metadata` | Rejects unreadable images and records dimensions and file size as run-step facts. |
-| `checksum` | Streams any resource into a SHA-256 digest recorded as a run-step fact. |
-| `resize` | Performs bounded, aspect-preserving image resize. |
-| `strip-metadata` | Rewrites supported JPEG, PNG, and WebP images without EXIF, GPS, camera, comment, or color-profile data. |
-| `webp` | Produces deterministic WebP output with bounded quality settings and startup codec verification. |
-| `governance.content-safety` | Persists `ALLOW`, `REVIEW`, or `BLOCK` decisions from the configured provider. |
+**Dashboard**
+- Projects, one-time API-key reveal, processor catalogue and per-project enablement.
+- Guided and JSON pipeline authoring with starter flows, a test console and an API quick start.
+- Searchable asset, run and governance views.
 
-Local governance uses a deterministic provider so tests can exercise all decision paths without network access. It is a test double, not AI moderation or a real harmful-content classifier. The Azure adapter rejects incomplete category evidence rather than allowing the image. It accepts static JPEG, PNG and WebP images up to 4,000,000 bytes with each dimension between 50 and 2048 pixels, using the conservative REST contract limit. An opt-in live smoke test exists but has not been run against Azure.
+**Accounts and operations**
+- Email verification and password recovery with single-use, expiring links.
+- Prometheus and Grafana locally; Application Insights on Azure.
 
 ## Quick start
 
-Prerequisites:
-
-- Java 17
-- Node.js 24 LTS with npm
-- Docker Desktop with the Docker engine running
-
-Start the full local stack from the repository root:
+**You need:** Java 17, Node.js 24 LTS with npm, and Docker Desktop running.
 
 ```powershell
 .\scripts\start-local.ps1
 ```
 
-The script starts PostgreSQL, RabbitMQ, Azurite, Prometheus, Grafana, the API, and the dashboard. It waits for the API and dashboard, then prints their local addresses. Open [http://localhost:3000/signup](http://localhost:3000/signup) to create an account and project.
+This starts PostgreSQL, RabbitMQ, Azurite, Prometheus, Grafana, the API and the dashboard, then prints their addresses:
 
-Run the deterministic API-first demonstration after the stack is ready:
+| Service | Address |
+|---|---|
+| Dashboard | [http://localhost:3000/signup](http://localhost:3000/signup) |
+| API | http://localhost:8080/api/v1 |
+| OpenAPI contract | http://localhost:8080/api/v1/openapi.json (needs an API key) |
+| Grafana | http://localhost:3001 |
+
+Run the end-to-end demo once the stack is up:
 
 ```powershell
 .\scripts\demo-local.ps1
 ```
 
-It creates a local demo account and API key, publishes a listing-image pipeline, transfers an original synthetic 1400 by 900 PNG to Azurite, and verifies the processed WebP, metadata removal, application references, policy result and a real signed terminal webhook. The generated input is deliberately unoptimized; its byte savings are demonstration evidence rather than a production benchmark. The receiver uses host port 8787, which must be reachable from the API container.
+It creates a demo account and API key, publishes a listing-image pipeline, uploads a synthetic 1400×900 PNG, and checks the WebP output, metadata removal, governance decision and a real signed webhook (received on host port 8787). The input is deliberately unoptimised, so its size savings are illustrative, not a benchmark.
 
-The [marketplace reference client](examples/marketplace/README.md) exposes a typed `uploadAndRun` helper for applications. It uses the public API, keeps storage credentials separate from API credentials, and supports the same integration against a configured hosted deployment.
-
-Stop local processes and services while retaining Compose volumes:
+Stop everything (data volumes are kept):
 
 ```powershell
 .\scripts\stop-local.ps1
 ```
 
-For interactive development, start the infrastructure from the repository root:
+<details>
+<summary><strong>Run the parts yourself for development</strong></summary>
+
+Start the infrastructure from the repository root:
 
 ```powershell
 docker compose up -d
@@ -121,39 +118,71 @@ npm ci
 npm run dev
 ```
 
-To exercise the release images locally, build and start the separate API, worker, and dashboard containers:
+To try the release images instead, build and start the separate API, worker and dashboard containers:
 
 ```powershell
 docker compose --profile app up -d --build --wait frontend worker
 ```
 
-This path uses local-only credentials and the same PostgreSQL, RabbitMQ, and Azurite dependencies. The API container owns HTTP traffic, outbox dispatch, webhook delivery, dependency probes, database migrations, processor-catalog synchronization, and durable retry/stuck-run recovery. The worker disables Flyway, has no HTTP server, owns queue consumption and pipeline execution, and performs only a read-only audit that every published processor has a matching implementation. Keeping recovery on the controlled-demo API allows an Azure worker at zero replicas to be woken by a newly published retry. Stop the containerized application with `docker compose --profile app down`.
+In this setup the **API** handles HTTP, outbox dispatch, webhook delivery, migrations, the processor catalogue and retry/stuck-run recovery. The **worker** has no HTTP server and no migrations; it consumes the queue and runs pipelines. Keeping recovery on the API lets a worker scaled to zero be woken by a newly published retry. Stop it with `docker compose --profile app down`.
 
-## API workflow
+</details>
 
-Use the dashboard to create a project and reveal an API key, then use the API from an application. Machine requests authenticate with:
+## How it works
+
+```mermaid
+flowchart LR
+    App[Developer application] -->|API key| API[Spring Boot API]
+    Browser[Dashboard browser] -->|HttpOnly session cookie| BFF[Next.js BFF]
+    BFF -->|Server-side JWT and project context| API
+    API -->|Run and outbox transaction| DB[(PostgreSQL)]
+    DB --> Dispatcher[Outbox dispatcher]
+    Dispatcher --> Queue[Broker: RabbitMQ locally / Service Bus on Azure]
+    Queue --> Worker[Processing worker]
+    API -->|Scoped URLs and verification| Blob[Azure Blob Storage / Azurite]
+    App -->|Direct upload with scoped URL| Blob
+    Worker --> Blob
+    Worker --> DB
+```
+
+1. The API saves each run and its queue event in one PostgreSQL transaction, so an accepted run is never lost between the database and the queue.
+2. The outbox dispatcher publishes pending work to the broker.
+3. Workers download the input, run each pipeline step, store outputs and record results.
+4. The API streams status changes to subscribers and sends a signed webhook when the run ends.
+
+The dashboard's backend-for-frontend keeps the JWT on the server; the browser only holds an HttpOnly session cookie.
+
+| Concern | Local | Azure target |
+|---|---|---|
+| API and worker | One process, or separate containers | Separate Azure Container Apps |
+| Dashboard | Next.js | Azure Container App |
+| Database | PostgreSQL 16 | Azure Database for PostgreSQL Flexible Server |
+| Media storage | Azurite | Private Azure Blob Storage |
+| Queue | RabbitMQ | Azure Service Bus |
+| Content governance | Deterministic local provider | Azure AI Content Safety |
+| Account email | In-memory capture | Azure Communication Services Email |
+| Monitoring | Actuator, Prometheus, Grafana | Azure Monitor and Application Insights |
+
+On Azure, Service Bus uses Managed Identity, peek-lock settlement, duplicate detection keyed by the outbox event, dead-lettering and queue-driven worker scaling. Swapping brokers does not change the run state machine.
+
+## Using the API
+
+Create a project and reveal an API key in the dashboard, then authenticate requests with:
 
 ```http
 X-API-Key: sl_live_<one-time-secret>
 ```
 
-The preferred upload-and-run sequence is:
+The upload-and-run flow:
 
-1. Create a pending asset with `POST /api/v1/uploads`, an `Idempotency-Key`, and `filename`, `contentType`, and `size`. Applications may also provide `externalSubjectId` and `externalReference` as stable correlation identifiers.
-2. PUT the bytes to the returned write-only SAS URL.
-3. Finalize the asset with `POST /api/v1/uploads/{assetId}/complete` and an `Idempotency-Key`.
-4. Start a run with `POST /api/v1/runs`, specifying a published pipeline slug, alias or version, and `inputAssetId`.
-5. Poll `GET /api/v1/runs/{id}`, subscribe to `/api/v1/runs/{id}/events`, or receive a signed terminal webhook.
+1. `POST /api/v1/uploads` with an `Idempotency-Key` and `filename`, `contentType`, `size` → returns an asset ID and a write-only upload URL.
+2. `PUT` the file bytes to that URL.
+3. `POST /api/v1/uploads/{assetId}/complete` with an `Idempotency-Key` to verify the upload.
+4. `POST /api/v1/runs` with a pipeline slug, an alias or version, and `inputAssetId`.
+5. Follow the run: poll `GET /api/v1/runs/{id}`, subscribe to `/api/v1/runs/{id}/events`, or wait for the webhook.
 
-External references are optional opaque identifiers scoped to the authenticated Sluice project. They are returned on input and derived assets and support exact `GET /api/v1/assets?externalSubjectId=...&externalReference=...` filtering. They are not authentication claims: use stable internal IDs such as `user_123`, never usernames, email addresses, access tokens, or other personal or secret values.
-
-Asset discovery is server-side and paginated. `GET /api/v1/assets` accepts a case-insensitive literal `filename` search, exact `status`, MIME-family `mediaType` such as `image`, inclusive `createdFrom`, exclusive `createdBefore`, and the exact external-reference filters above. Filters compose inside the authenticated project boundary. Results default to stable `createdAt DESC, id DESC` ordering; callers overriding the order can repeat `sort` to retain a unique tie-breaker, for example `sort=filename,asc&sort=id,asc`.
-
-Governance discovery uses the canonical paginated run endpoint. `GET /api/v1/runs?governanceOnly=true` returns only runs with persisted governance decisions and composes with exact `decision`, exact pipeline `slug`, inclusive `from`, and exclusive `to` filters. When a pipeline contains more than one governance step, `decision` means the result from the final governance step in durable pipeline order. The dashboard preserves those filters and the current page in the URL, and results use stable `createdAt DESC, id DESC` ordering so older decisions remain reachable.
-
-Before authoring a new pipeline, a project manager must enable the exact processor releases it will use. The dashboard uses `GET /api/v1/projects/{projectId}/processor-releases`; enable or disable a release with `PUT` or `DELETE` on `.../{slug}/versions/{version}`. Enablement is project-scoped, and disabling a release does not invalidate already-published pipeline versions.
-
-Example PowerShell request sequence:
+<details>
+<summary><strong>PowerShell example</strong></summary>
 
 ```powershell
 $api = "http://localhost:8080/api/v1"
@@ -170,121 +199,151 @@ Invoke-RestMethod -Method Get -Uri "$api/runs/$($run.id)" -Headers $headers
 Invoke-RestMethod -Method Get -Uri "$api/assets?externalSubjectId=user_123&externalReference=avatar_2026_08" -Headers $headers
 ```
 
-Authenticated API clients can request the generated OpenAPI contract at [`/api/v1/openapi.json`](http://localhost:8080/api/v1/openapi.json). The signed-in dashboard exposes the same contract through its authenticated proxy.
+</details>
+
+<details>
+<summary><strong>Searching assets and decisions, external references, processor enablement</strong></summary>
+
+**External references.** `externalSubjectId` and `externalReference` are optional opaque IDs scoped to your project. They are returned on input and derived assets and can be used as exact filters on `GET /api/v1/assets`. They are not credentials: use stable internal IDs such as `user_123`, never usernames, emails, tokens or other personal or secret values.
+
+**Asset search.** `GET /api/v1/assets` is paginated and accepts a case-insensitive `filename` search, exact `status`, a MIME family such as `mediaType=image`, an inclusive `createdFrom`, an exclusive `createdBefore`, and the external-reference filters. Results are ordered by `createdAt DESC, id DESC` by default. To change the order, repeat `sort` with a unique tie-breaker, for example `sort=filename,asc&sort=id,asc`.
+
+**Governance search.** `GET /api/v1/runs?governanceOnly=true` returns only runs with a governance decision and accepts exact `decision`, pipeline `slug`, inclusive `from` and exclusive `to`. If a pipeline has several governance steps, `decision` is the result of the last one.
+
+**Processor enablement.** A project manager must enable the exact processor releases a new pipeline will use: `GET /api/v1/projects/{projectId}/processor-releases`, then `PUT` or `DELETE` `.../{slug}/versions/{version}`. Disabling a release does not break pipeline versions that are already published.
+
+</details>
+
+The signed-in dashboard also serves the OpenAPI contract through its authenticated proxy.
+
+## Processors
+
+| Processor | What it does |
+|---|---|
+| `mime-validation` | Detects the real content type and checks it against exact or wildcard MIME rules. |
+| `metadata` | Rejects unreadable images and records dimensions and file size. |
+| `checksum` | Records a SHA-256 digest of any file. |
+| `resize` | Resizes images within bounds, keeping the aspect ratio. |
+| `strip-metadata` | Rewrites JPEG, PNG and WebP images without EXIF, GPS, camera, comment or colour-profile data. |
+| `webp` | Produces deterministic WebP output with bounded quality settings. |
+| `governance.content-safety` | Records an `ALLOW`, `REVIEW` or `BLOCK` decision from the configured provider. |
+
+Each pipeline step pins an exact processor release.
+
+> **About content governance:** the local provider is a deterministic test double so every decision path can be tested offline. It is **not** a real harmful-content classifier. The Azure adapter accepts static JPEG, PNG and WebP images up to 4,000,000 bytes, with each side between 50 and 2048 pixels, and treats incomplete results as a failure rather than an approval. Its opt-in live test has not yet been run against Azure.
 
 ## Configuration
 
-[`.env.example`](.env.example) is the safe reference for Sluice-specific environment settings. Copy only the values you need into a local process environment or deployment secret store; do not commit populated secrets. Local defaults in [`backend/src/main/resources/application.properties`](backend/src/main/resources/application.properties) match `docker-compose.yml`.
+[`.env.example`](.env.example) documents every setting with safe defaults. Local defaults in [`application.properties`](backend/src/main/resources/application.properties) match `docker-compose.yml`, so the local stack needs no configuration. Never commit populated secrets.
 
-| Variable | Purpose | Local default or expectation |
+<details>
+<summary><strong>Main settings</strong></summary>
+
+| Variable | Purpose | Default or expectation |
 |---|---|---|
-| `API_BASE_URL` | API origin used by the Next.js BFF | `http://localhost:8080/api/v1` |
-| `SLUICE_PUBLIC_API_BASE_URL` | Public API origin shown by Quick Start | `http://localhost:8080/api/v1` |
-| `SLUICE_DASHBOARD_URL` | Canonical trusted dashboard origin used by public auth protection | `http://localhost:3000` |
-| `SLUICE_SECURE_COOKIES` | Require HTTPS-only dashboard cookies | `false` only for local HTTP; omit in production |
-| `SLUICE_STORAGE_PUBLIC_BASE_URL`, `SLUICE_STORAGE_INTERNAL_BASE_URL` | Optional dashboard mapping when browser and container Blob endpoints differ | Set only by the local Compose application profile |
-| `SLUICE_RUNTIME_MODE` | Backend capability boundary: `all`, `api`, or `worker` | `all` for source development; images select `api` or `worker` |
-| `SLUICE_MESSAGING_PROVIDER` | Queue adapter: `rabbit` or `servicebus` | `rabbit` locally; production defaults to `servicebus` |
-| `AZURE_SERVICE_BUS_FULLY_QUALIFIED_NAMESPACE`, `AZURE_SERVICE_BUS_QUEUE_NAME` | Hosted queue address and entity | Injected by Terraform into API and worker |
-| `AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEW_DURATION` | Maximum automatic queue-message lock renewal as an ISO-8601 duration | `PT15M`, long enough for a bounded multi-step run |
-| `AZURE_CLIENT_ID` | User-assigned Managed Identity used by the Azure SDK | Separate sender-only API and receiver-only worker identities |
-| `SLUICE_DB_URL`, `SLUICE_DB_USERNAME`, `SLUICE_DB_PASSWORD` | PostgreSQL connection | Compose-compatible local defaults |
-| `AZURE_STORAGE_CONNECTION_STRING` | Azure Blob Storage or Azurite connection | Local Azurite default in application config |
-| `AZURE_STORAGE_CONTAINER_NAME` | Blob container | `assets` |
-| `SLUICE_JWT_SECRET` | Dashboard/API JWT signing secret | Replace for any non-local environment |
+| `API_BASE_URL` | API address used by the dashboard BFF | `http://localhost:8080/api/v1` |
+| `SLUICE_PUBLIC_API_BASE_URL` | API address shown in the dashboard Quick Start | `http://localhost:8080/api/v1` |
+| `SLUICE_DASHBOARD_URL` | Trusted dashboard origin for public auth protection | `http://localhost:3000` |
+| `SLUICE_SECURE_COOKIES` | HTTPS-only dashboard cookies | `false` only for local HTTP; omit in production |
+| `SLUICE_STORAGE_PUBLIC_BASE_URL`, `SLUICE_STORAGE_INTERNAL_BASE_URL` | Map Blob addresses when the browser and containers see different hosts | Set only by the Compose `app` profile |
+| `SLUICE_RUNTIME_MODE` | `all`, `api` or `worker` | `all` from source; release images pick `api` or `worker` |
+| `SLUICE_MESSAGING_PROVIDER` | `rabbit` or `servicebus` | `rabbit` locally; `servicebus` in production |
+| `AZURE_SERVICE_BUS_FULLY_QUALIFIED_NAMESPACE`, `AZURE_SERVICE_BUS_QUEUE_NAME` | Hosted queue | Set by Terraform |
+| `AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEW_DURATION` | Longest message-lock renewal (ISO-8601) | `PT15M` |
+| `AZURE_CLIENT_ID` | Managed Identity for the Azure SDK | Separate send-only API and receive-only worker identities |
+| `SLUICE_DB_URL`, `SLUICE_DB_USERNAME`, `SLUICE_DB_PASSWORD` | PostgreSQL connection | Compose defaults |
+| `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_NAME` | Blob storage | Azurite; container `assets` |
+| `SLUICE_JWT_SECRET` | Dashboard session signing secret | Replace outside local development |
 | `SLUICE_CORS_ALLOWED_ORIGINS` | Allowed dashboard origin | `http://localhost:3000` |
-| `SLUICE_GOVERNANCE_PROVIDER` | `local` deterministic provider or `azure` adapter | `local` |
-| `AZURE_CONTENT_SAFETY_ENDPOINT`, `AZURE_CONTENT_SAFETY_API_KEY` | Azure provider execution credentials | Required by the worker only for `azure` governance; the API retains processor metadata without them |
-| `SLUICE_MEDIA_*`, `SLUICE_IMAGE_*` | Upload and image-processing safety limits | See `.env.example` |
+| `SLUICE_GOVERNANCE_PROVIDER` | `local` or `azure` | `local` |
+| `AZURE_CONTENT_SAFETY_ENDPOINT`, `AZURE_CONTENT_SAFETY_API_KEY` | Azure governance credentials | Needed by the worker only when the provider is `azure` |
+| `SLUICE_MEDIA_*`, `SLUICE_IMAGE_*` | Upload and image-processing limits | See `.env.example` |
+| `SLUICE_AUTH_REGISTRATION_MODE`, `SLUICE_AUTH_REGISTRATION_ALLOWED_EMAILS` | Who can sign up: `open` or an exact email `allowlist` | Open from source; production requires `allowlist` |
+| `SLUICE_REQUIRE_VERIFIED_EMAIL` | Block dashboard features until the account email is verified (API keys unaffected) | `false` locally; `true` in production |
+| `SLUICE_TRUSTED_PROXY_HOPS` | Number of proxies that append to `X-Forwarded-For`, used to find the real client address | `0` locally; `1` on Azure Container Apps |
+| `SLUICE_PROXY_TOKEN` | Shared secret that lets the dashboard pass the browser's address to the API | Set by Compose locally and Key Vault on Azure; empty disables it |
+| `SLUICE_WEBHOOK_ENCRYPTION_PROVIDER`, `AZURE_KEY_VAULT_URL` | Encryption for webhook signing secrets: `local` key ring or `azure` Key Vault | `local`; production uses `azure` |
 
-The backend release images select the strict `production` Spring profile by default. Azure must provide database, storage, JWT, CORS, and runtime-owned email or governance settings through the environment or secret references. The worker image disables Flyway so production migrations remain a controlled deployment/API-startup responsibility. Compose explicitly selects a local profile so its non-production credentials cannot be mistaken for hosted configuration.
+Release images use the strict `production` Spring profile by default, so Azure must supply database, storage, JWT, CORS, email and governance settings. The worker image disables Flyway; migrations run only from the API. Compose selects a local profile so its development credentials can't be mistaken for hosted ones.
+
+</details>
 
 ## Testing
 
-Run backend tests from `backend`:
+| What | Command | Run from |
+|---|---|---|
+| Backend unit and integration tests (Testcontainers PostgreSQL) | `.\gradlew.bat test --console=plain` | `backend` |
+| End-to-end processing with real PostgreSQL, RabbitMQ and Azurite | `.\gradlew.bat externalIntegrationTest --console=plain` | `backend` |
+| Frontend lint and production build | `npm run lint`, then `npm run build` | `frontend` |
+| Browser tests (needs the local stack running) | `npx playwright install chromium`, then `npm run test:e2e` | `frontend` |
+| Reference client | `frontend/node_modules/.bin/tsc.cmd --project examples/marketplace/tsconfig.json`, then `node --test examples/marketplace/client.test.ts` | repository root |
+| Whitespace check before committing | `git diff --check` | repository root |
 
-```powershell
-.\gradlew.bat test --console=plain
-.\gradlew.bat externalIntegrationTest --console=plain
-```
+The browser tests cover sign-in and sessions, CSRF rejection, project switching, API keys, processor enablement, guided and JSON pipeline authoring, upload/run/output, asset and governance search, and responsive navigation.
 
-The default suite uses Testcontainers PostgreSQL. The external integration test uses disposable PostgreSQL, RabbitMQ, and Azurite containers to verify the end-to-end processing path.
+CI runs the backend (including the real-dependency integration test) and frontend checks in parallel, then builds and inspects the three release images and runs the browser and API smoke tests against the Compose `app` profile.
 
-Run frontend checks from `frontend`:
+<details>
+<summary><strong>Live Azure tests (opt-in, may cost money)</strong></summary>
 
-```powershell
-npm run lint
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
+Ordinary test runs never contact Azure. To check a configured Content Safety resource, set `SLUICE_RUN_LIVE_AZURE_TESTS=true` and run `.\gradlew.bat liveAzureTest --console=plain` from `backend`.
 
-Test the public API reference helper from the repository root:
+With a verified sender and `SLUICE_EMAIL_SMOKE_RECIPIENT` set, `.\gradlew.bat liveAzureEmailTest --console=plain` checks that Azure Communication Services accepts an email. Acceptance is not delivery: confirm the inbox and the real verification and recovery links separately.
 
-```powershell
-frontend/node_modules/.bin/tsc.cmd --project examples/marketplace/tsconfig.json
-node --test examples/marketplace/client.test.ts
-```
+</details>
 
-Azure provider checks are separate and opt-in. After configuring an approved Content Safety resource, set `SLUICE_RUN_LIVE_AZURE_TESTS=true` and run `./gradlew.bat liveAzureTest --console=plain` from `backend`. This contacts Azure and may consume credit; ordinary tests never run it.
+## Deployment
 
-With a verified email sender and an explicit `SLUICE_EMAIL_SMOKE_RECIPIENT`, `./gradlew.bat liveAzureEmailTest --console=plain` checks ACS Email submission under the same opt-in flag. Confirm inbox arrival and real account verification/recovery separately; a successful provider submission is not a delivery receipt.
+Sluice ships three non-root release images: the API, the worker and the standalone dashboard. CI builds all three and checks their runtime users and bundled license files.
 
-The browser test requires the local application to be running. It covers authentication and session behavior, CSRF rejection, project switching and feedback, API keys, processor discovery and enablement, guided/JSON pipeline authoring, upload/run/output, asset and governance discovery, and responsive navigation. GitHub Actions runs backend (including the real dependency integration test) and frontend verification in parallel, then builds and inspects the three release images and runs the browser and API-smoke paths through the Compose `app` profile in one dependent product gate.
+The [Azure Terraform configuration](infra/terraform/README.md) defines Container Registry, Container Apps, private PostgreSQL, Blob Storage, Service Bus, Key Vault with managed identities, monitoring and budget alerts, plus optional Content Safety and Communication Services Email. Manual GitHub Actions workflows publish images by digest through OIDC and run a reviewed Terraform plan/apply behind a protected environment.
 
-Before committing, check whitespace errors from the repository root:
+- [Deployment runbook](infra/terraform/DEPLOYMENT.md): setup, provider checks, rollback and teardown.
+- [Shipping checklist](SHIP_CHECKLIST.md): what is done in code and what still needs a live release.
 
-```powershell
-git diff --check
-```
+**Not yet verified live:** no Azure resources have been created. Managed Identity, Key Vault, Service Bus scaling, real moderation, email delivery, telemetry and rollback all still need a live run. The workflows stay inactive until the account, identities, environment protections, secrets and remote state are configured. Budget alerts notify but do not stop spending.
+
+<details>
+<summary><strong>Telemetry details</strong></summary>
+
+The API and worker images bundle a checksum-pinned Application Insights Java agent, attached only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set; local images run without it. Hosted telemetry distinguishes the API and worker roles. The dashboard relies on container logs and has no browser or Node telemetry SDK. The Service Bus health signal reflects the last publish and stays unknown until the first one.
+
+</details>
+
+## Security
+
+- **Tenant isolation.** All data is scoped to a project in the auth context and in every query.
+- **Sessions.** The dashboard keeps its JWT server-side behind an HttpOnly, SameSite cookie. State-changing requests need a matching CSRF header and cookie, and public auth endpoints reject requests that don't come from the dashboard.
+- **API keys.** 256 bits of randomness, shown once, stored only as SHA-256 hashes, project-scoped and revocable. They do not yet have scopes or expiry dates.
+- **Sign-up and verification.** Production sign-up uses an exact email allowlist (empty means no new accounts) and blocks dashboard features until the email is verified, so an allowlisted address can't be claimed by someone without access to its inbox. Login runs a password check even for unknown emails, so timing doesn't reveal which accounts exist.
+- **Account emails.** Verification and recovery links are single-use and expiring, looked up by hash, and queued in an encrypted PostgreSQL outbox with bounded retries. A password reset signs out earlier sessions.
+- **Rate limits.** Auth endpoints limit each client and each account, with redacted audit records. The client address comes only from trusted proxy hops or the dashboard's token-authenticated header, never from a forgeable `X-Forwarded-For` entry. IPv6 clients share one limit per `/64`, and flooding the limiter cannot release a client that is already blocked.
+- **Storage.** Blob containers are private; uploads and downloads use short-lived scoped URLs.
+- **Uploads.** Image dimensions are checked from the header before decoding, so a small file that claims huge dimensions can't exhaust memory, and only a few image verifications run at once.
+- **Webhooks.** Payloads are signed and signing secrets are envelope-encrypted, with the key held in Azure Key Vault in production.
+
+**Known limits:**
+- Webhook targets are checked against private addresses, but the HTTP client resolves the hostname again, which leaves a DNS-rebinding gap. Use trusted accounts until resolution is pinned or outbound traffic goes through an enforcing proxy.
+- Public self-service sign-up stays off in production until shared abuse controls and capacity quotas exist.
+- Not supported: custom processor code, processing remote URLs, arbitrary graphs, quotas, request-cost enforcement and third-party marketplace submissions.
+- Processor time and memory values are budgets, not isolation: built-in processors share the worker process and image time checks are cooperative.
 
 ## Repository layout
 
 ```text
-backend/                 Spring Boot API/worker, production Dockerfile, Flyway migrations, and tests
-frontend/                Next.js dashboard/BFF, standalone Dockerfile, and browser tests
-demo/                    Deterministic pipeline and media fixture for the local demo
-examples/marketplace/    Typed API helper, synthetic listing fixture and verified webhook integration
-monitoring/              Prometheus and Grafana provisioning
-infra/terraform/         Azure foundation, safe examples, and credential-free plan tests
-scripts/                 Local start, stop, and API-smoke scripts
-docker-compose.yml       Local dependencies, monitoring, and optional release-image application profile
-.env.example             Safe configuration reference
+backend/               Spring Boot API and worker, Flyway migrations, Dockerfile, tests
+frontend/              Next.js dashboard and BFF, Dockerfile, Playwright tests
+demo/                  Pipeline and media fixture for the local demo
+examples/marketplace/  Typed API client, sample fixture and webhook integration
+monitoring/            Prometheus and Grafana provisioning
+infra/terraform/       Azure infrastructure, examples and offline plan tests
+scripts/               Start, stop and demo scripts for the local stack
+docker-compose.yml     Local dependencies, monitoring and the optional app profile
+.env.example           Reference for every setting
 ```
-
-## Security boundaries
-
-- Tenant data is project-scoped in the authentication context and application queries.
-- The dashboard stores its JWT in an HttpOnly, SameSite cookie; the BFF forwards it server-side.
-- Email verification and password recovery use expiring, single-use tokens with SHA-256 lookup hashes. Email retry payloads containing links are authenticated-encrypted separately. Password resets invalidate earlier dashboard JWTs through a credential-session version check.
-- Authentication requests have generic recovery/verification responses, bounded per-client and per-subject controls, and redacted audit records. Recovery and resend requests use a durable inbox; link emails use an authenticated-encrypted PostgreSQL outbox with leased claims, bounded retries and expiry suppression. Local delivery captures email in memory; production uses Azure Communication Services Email. Provider acceptance is distinct from arrival in a recipient's inbox.
-- Production signup defaults to an exact email allowlist; an empty allowlist disables new accounts. Public production registration is blocked until shared abuse controls and capacity quotas are implemented. Local source development remains open.
-- Public-beta webhook registration also requires protection against DNS rebinding. Current validation checks resolved addresses, while the HTTP connection resolves the hostname separately; use trusted demo accounts until pinned resolution or an enforced outbound proxy/network policy closes that boundary.
-- State-changing authenticated dashboard proxy requests require a matching `X-Sluice-CSRF` header and SameSite CSRF cookie. Public authentication proxies separately reject browser requests that do not originate from Sluice.
-- API keys use 256 bits of randomness, are shown once, stored only as SHA-256 hashes, project-scoped, and revocable.
-- Blob containers are private. Upload and download access uses short-lived SAS URLs.
-- Pipeline contracts and media limits constrain supported content; arbitrary custom processor code, remote-URL processing, unrestricted graphs, quotas, request-cost enforcement, and custom marketplace submissions are not implemented V1 capabilities.
-- Processor manifest time and memory values are budgets. Built-in processors share a worker process, image time checks are cooperative, and container memory limits do not provide per-processor isolation.
-
-## Deployment status
-
-Sluice has multi-stage, non-root release images for the Spring API, Spring worker, and standalone Next.js dashboard. The API and worker use explicit runtime modes, expose separate health checks, and can be exercised together through the optional Compose `app` profile. CI builds all three images and verifies their runtime users and bundled legal files.
-
-The [Azure Terraform configuration](infra/terraform/README.md) defines ACR, Container Apps, private PostgreSQL, Blob Storage, Standard Service Bus, Key Vault and managed identities, monitoring, and budget notifications. Optional hosted-provider resources define Content Safety and Communication Services Email with an Azure-managed sender domain, diagnostics and scoped secret references. Enabling application revisions requires real hosted-provider configuration; production does not fall back to simulated delivery.
-
-Manual GitHub Actions workflows prepare OIDC image publication and a reviewed Terraform plan/apply flow. Release images use digest references, plans remain in private encrypted Azure storage, and apply requires a protected environment. These workflows are inactive until the account, identities, environment protections, secrets and remote state are configured. The [deployment runbook](infra/terraform/DEPLOYMENT.md) describes setup, provider verification, rollback and teardown. The [shipping checklist](SHIP_CHECKLIST.md) separates completed code from live release gates.
-
-No Azure resource has been created or deployed. Managed Identity, Key Vault, Service Bus scaling, actual moderation, recipient email delivery, telemetry and hosted rollback still require live verification. Public self-service protection remains separate work. This architecture is not permanently free, and budget notifications do not stop spending.
-
-API and worker images bundle a checksum-pinned Application Insights Java agent. Their entrypoint attaches it only when `APPLICATIONINSIGHTS_CONNECTION_STRING` is configured; local images run without the exporter. Hosted roles distinguish API and worker telemetry. Container logs cover the dashboard; it does not have a browser or Node telemetry SDK. The Service Bus health signal reflects the last publish operation and remains unknown before the first operation, rather than claiming continuous connectivity.
 
 ## License
 
 Sluice is licensed under the [Apache License 2.0](LICENSE).
 
-Direct backend and frontend dependencies, their resolved versions, licenses,
-upstream sources, and required attribution text are recorded in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The notice is also embedded
-in the backend executable JAR. The frontend production build includes the
-notice and a generated bundle of the original license files shipped by every
-direct runtime package.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists direct backend and frontend dependencies with their versions, licenses, sources and required attribution. The notice is embedded in the backend JAR, and the frontend build ships it alongside the original license files of every direct runtime dependency.
