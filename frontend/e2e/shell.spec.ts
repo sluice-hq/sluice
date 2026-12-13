@@ -92,7 +92,7 @@ test.describe('signed in', () => {
     await selector.selectOption(other.id);
     await expect(page.getByRole('status').filter({ hasText: `Switched to ${otherName}.` })).toBeVisible();
     await expect(selector).toHaveValue(other.id);
-    await expect(page.getByText('No assets found')).toBeVisible();
+    await expect(page.getByText('No media found')).toBeVisible();
     await expect(page.getByRole('link', { name: seed.assetFilename })).toHaveCount(0);
     expect((await (await page.request.get('/api/session')).json()).selectedProjectId).toBe(other.id);
 
