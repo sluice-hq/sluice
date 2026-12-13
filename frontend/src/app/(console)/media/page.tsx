@@ -41,7 +41,7 @@ export default function AssetsPage() {
 
   const navigate = (params: URLSearchParams) => {
     const query = params.toString();
-    router.push(query ? `/assets?${query}` : '/assets');
+    router.push(query ? `/media?${query}` : '/media');
   };
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
@@ -66,7 +66,7 @@ export default function AssetsPage() {
     navigate(params);
   };
 
-  const resetFilters = () => { setFilterError(''); router.push('/assets'); };
+  const resetFilters = () => { setFilterError(''); router.push('/media'); };
   const removeFilter = (name: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete(name);
@@ -92,13 +92,12 @@ export default function AssetsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <FileVideo className="w-6 h-6 text-muted-foreground" />
-            Assets
-          </h2>
-          <p className="text-muted-foreground mt-1">Manage and monitor all uploaded media assets.</p>
+            Media
+          </h1>
         </div>
-        <Link href="/assets/upload">
+        <Link href="/media/upload">
           <Button className="w-full sm:w-auto">
             <Upload className="w-4 h-4 mr-2" />
             Test a pipeline
@@ -174,7 +173,7 @@ export default function AssetsPage() {
           action={
             hasFilters
               ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button>
-              : <Link href="/assets/upload"><Button variant="outline">Test your first pipeline</Button></Link>
+              : <Link href="/media/upload"><Button variant="outline">Test your first pipeline</Button></Link>
           }
         />
       ) : (
@@ -195,7 +194,7 @@ export default function AssetsPage() {
               {pageData.content.map((asset) => (
                 <tr key={asset.id} className="hover:bg-muted/60 transition-colors group">
                   <td className="px-6 py-4 font-medium text-link group-hover:text-link-hover transition-colors">
-                    <Link href={`/assets/${asset.id}`}>{asset.filename}</Link>
+                    <Link href={`/media/${asset.id}`}>{asset.filename}</Link>
                   </td>
                   <td className="px-6 py-4 text-muted-foreground group-hover:text-foreground/80 transition-colors">{(asset.size / 1024 / 1024).toFixed(2)} MB</td>
                   <td className="px-6 py-4 text-muted-foreground group-hover:text-foreground/80 transition-colors">{asset.contentType}</td>

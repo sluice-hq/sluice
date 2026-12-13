@@ -84,10 +84,10 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.goto('/');
   const anonymousOpenApi = await page.request.get('/api/backend/openapi.json');
   expect(anonymousOpenApi.status()).toBe(401);
-  await expect(page.getByRole('heading', { name: /Turn media uploads into/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Image moderation for apps with uploads.' })).toBeVisible();
   await expect(page.locator('[data-slot="sluice-brand"]')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveCSS('cursor', 'pointer');
-  await page.getByRole('link', { name: 'Create a workspace' }).click();
+  await expect(page.getByRole('link', { name: 'Create a project' }).first()).toHaveCSS('cursor', 'pointer');
+  await page.getByRole('link', { name: 'Create a project' }).last().click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.locator('[data-slot="sluice-brand"]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -108,7 +108,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.getByRole('status')).toContainText('We sent a verification link');
   await page.getByRole('link', { name: 'Open dashboard' }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.locator('[data-slot="sluice-brand"]')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Start your first integration' })).toBeVisible();
   const initialChecklist = page.getByRole('region', { name: 'Start your first integration' });
@@ -122,11 +122,11 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.locator('#main-content')).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('link', { name: 'Build' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Search or jump to' })).toBeVisible();
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNavigation.getByRole('link')).toHaveCount(8);
-  await expect(mobileNavigation.getByRole('link', { name: 'Pipelines' })).toBeVisible();
+  await expect(mobileNavigation.getByRole('link', { name: 'Policies' })).toBeVisible();
   await expect(page.locator('#mobile-project')).toBeVisible();
   await expect(page.getByText(email).last()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign out' }).last()).toBeVisible();
@@ -166,8 +166,8 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.reload();
   await expect(page.locator('input[readonly]')).toHaveCount(0);
   await expect(page.getByText('browser-demo')).toBeVisible();
-  await page.getByRole('link', { name: 'API Quick Start' }).click();
-  await expect(page.getByRole('heading', { name: 'API Quick Start' })).toBeVisible();
+  await page.getByRole('link', { name: 'Developers', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Developers' })).toBeVisible();
   await expect(page.getByRole('main').getByText(`Selected ${suffix}`, { exact: true })).toBeVisible();
   const sessionResponse = await page.request.get('/api/session');
   expect(sessionResponse.status()).toBe(200);
@@ -196,8 +196,9 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.getByRole('status')).toHaveText('Copy failed. Select the code and copy it manually.');
   await expect(page.getByRole('status')).toHaveAttribute('data-copy-status', 'error');
 
-  await page.getByTitle('Sign out').click();
-  await expect(page.getByRole('heading', { name: 'Sign in to Sluice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('wrong-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -205,7 +206,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await page.locator('#desktop-project').selectOption({ label: `Selected ${suffix}` });
   await expect(page.locator('#desktop-project')).toHaveValue(/.+/);
   await expect(page.locator('#desktop-project')).toHaveValue(session.selectedProjectId);
@@ -218,7 +219,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await catalogFailurePage.route('**/api/backend/projects/*/processor-releases', async (route) => {
     await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Catalog unavailable' }) });
   });
-  await catalogFailurePage.goto('/pipelines');
+  await catalogFailurePage.goto('/policies');
   await expect(catalogFailurePage.getByRole('alert').filter({ hasText: 'Enabled processor releases could not be loaded.' })).toBeVisible();
   await expect(catalogFailurePage.getByRole('heading', { name: 'Enable a processor to start building' })).toHaveCount(0);
   await catalogFailurePage.goto('/processors');
@@ -226,9 +227,9 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(catalogFailurePage.getByText('No processor releases are published yet.')).toHaveCount(0);
   await catalogFailurePage.close();
 
-  await page.getByRole('link', { name: 'Pipelines' }).click();
+  await page.getByRole('link', { name: 'Policies', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Enable a processor to start building' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Browse Processor Market' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Browse Processors' })).toBeVisible();
 
   const requiredProcessorReleases = [
     ['mime-validation', '1.0.0'],
@@ -243,8 +244,8 @@ test('developer completes the local dashboard golden path', async ({ page, conte
     expect(enabled.status()).toBe(200);
   }
 
-  await page.getByRole('link', { name: 'Processor Market', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Composable media capabilities/i })).toBeVisible();
+  await page.getByRole('link', { name: 'Processors', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Processors', level: 1 })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(7);
   await expect(page.getByRole('heading', { name: 'Transform', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Optimize', exact: true })).toBeVisible();
@@ -286,9 +287,9 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await webpCard.getByRole('button', { name: 'Enable for project' }).first().click();
   await expect(webpCard.getByRole('link', { name: 'Use in pipeline' }).first()).toBeVisible();
   await webpCard.getByRole('link', { name: 'Use in pipeline' }).first().click();
-  await expect(page).toHaveURL(/\/pipelines\?processor=webp&version=2\.0\.0/);
-  await expect(page.getByRole('heading', { name: 'Build a media pipeline' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('WebP Encoder v2.0.0 added from the Processor Market.');
+  await expect(page).toHaveURL(/\/policies\?processor=webp&version=2\.0\.0/);
+  await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('WebP Encoder v2.0.0 added from Processors.');
   const processorPicker = page.getByRole('button', { name: 'Select exact processor release' });
   await processorPicker.click();
   const enabledReleaseOptions = page.getByRole('listbox', { name: 'Enabled processor releases' }).getByRole('option');
@@ -417,7 +418,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
       body: JSON.stringify([{ ...publishedPipelines[0], inputContract: null, uploadConstraints: null }]),
     });
   });
-  await malformedContractPage.goto('/assets/upload');
+  await malformedContractPage.goto('/media/upload');
   const malformedPipelinePicker = malformedContractPage.getByRole('combobox', { name: 'Published pipeline' });
   await malformedPipelinePicker.fill(publishedSlug);
   const malformedPipelineOption = malformedContractPage.getByRole('listbox', { name: 'Published pipelines' }).getByRole('option');
@@ -445,7 +446,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await compatibilityPage.route('**/api/backend/pipelines/published', async (route) => {
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify([videoPipeline, publishedPipelines[0]]) });
   });
-  await compatibilityPage.goto('/assets/upload');
+  await compatibilityPage.goto('/media/upload');
   const compatibilityPicker = compatibilityPage.getByRole('combobox', { name: 'Published pipeline' });
   await compatibilityPicker.focus();
   const orderedPipelineOptions = compatibilityPage.getByRole('listbox', { name: 'Published pipelines' }).getByRole('option');
@@ -491,7 +492,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   }).toBe(originalProjectId);
   await compatibilityPage.close();
 
-  await page.goto('/quick-start');
+  await page.goto('/developers');
   await expect(page.getByRole('main').getByText(publishedSlug, { exact: true })).toBeVisible();
   await expect(page.getByRole('note')).toHaveCount(0);
   const pipelineStep = page.getByRole('listitem').filter({ hasText: 'Publish a pipeline' });
@@ -516,7 +517,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.keyboard.press('Home');
   await expect(curlTab).toBeFocused();
 
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   const image = Buffer.from(readFileSync(resolve(demoDir, 'sample.png.base64'), 'utf8').trim(), 'base64');
   await expect(page.locator('#file-upload')).toBeDisabled();
   const publishedPipelinePicker = page.getByRole('combobox', { name: 'Published pipeline' });
@@ -532,7 +533,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.getByRole('heading', { name: 'Run created' })).toBeVisible({ timeout: 90_000 });
 
   await page.getByRole('button', { name: 'View run' }).click();
-  await page.waitForURL(/\/jobs\/[0-9a-f-]{36}$/);
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
   const runId = page.url().split('/').pop()!;
   await expect.poll(async () => {
     const response = await page.request.get(`/api/backend/runs/${runId}`);
@@ -583,7 +584,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   })).status()).toBe(200);
 
   const today = dateTimeLocal(new Date()).slice(0, 10);
-  await page.goto('/assets');
+  await page.goto('/media');
   await page.getByLabel('Filename').fill(`avatar-${suffix}`);
   await page.getByLabel('Status').selectOption('COMPLETED');
   await page.getByLabel('Media family').selectOption('image');
@@ -592,7 +593,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByLabel('Created from').fill(today);
   await page.getByLabel('Created through').fill(today);
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page).toHaveURL(new RegExp(`/assets\\?.*q=avatar-${suffix}.*status=COMPLETED.*type=image`));
+  await expect(page).toHaveURL(new RegExp(`/media\\?.*q=avatar-${suffix}.*status=COMPLETED.*type=image`));
   await expect(page.getByRole('link', { name: referencedFilename })).toBeVisible();
   await expect(page.getByLabel(`Remove Subject: ${externalSubjectId}`)).toBeVisible();
   await page.reload();
@@ -604,7 +605,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByText('No assets match these filters')).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
-  await expect(page).toHaveURL(/\/assets$/);
+  await expect(page).toHaveURL(/\/media$/);
 
   const pagedAsset = {
     id: referencedUpload.assetId, filename: referencedFilename, size: image.length,
@@ -619,11 +620,11 @@ test('developer completes the local dashboard golden path', async ({ page, conte
       totalPages: 2, first: number === 0, last: number === 1, empty: false,
     }) });
   });
-  await page.goto('/assets?q=paged&status=COMPLETED');
+  await page.goto('/media?q=paged&status=COMPLETED');
   const nextAssetsPage = page.getByRole('button', { name: 'Next', exact: true });
   await expect(nextAssetsPage).toBeEnabled();
   await nextAssetsPage.click();
-  await expect(page).toHaveURL(/\/assets\?q=paged&status=COMPLETED&page=1$/);
+  await expect(page).toHaveURL(/\/media\?q=paged&status=COMPLETED&page=1$/);
   await page.unroute('**/api/backend/assets?*');
 
   await expect.poll(async () => {
@@ -631,10 +632,10 @@ test('developer completes the local dashboard golden path', async ({ page, conte
     return (await response.json()).completedJobs;
   }).toBeGreaterThan(0);
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Start your first integration' })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Pipelines' }).click();
+  await page.getByRole('link', { name: 'Policies', exact: true }).click();
   await page.getByRole('button', { name: 'New pipeline' }).click();
   await page.getByLabel('Name').fill(governancePipelineName);
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
@@ -646,7 +647,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByRole('button', { name: 'Publish immutable version' }).click();
   await page.getByRole('button', { name: 'Confirm publish' }).click();
 
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   const governancePipelinePicker = page.getByRole('combobox', { name: 'Published pipeline' });
   await governancePipelinePicker.fill(governancePipelineName);
   await governancePipelinePicker.press('Enter');
@@ -658,7 +659,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   const governedRunLink = page.locator('tbody a').first();
   await expect(governedRunLink).toBeVisible({ timeout: 30_000 });
   await governedRunLink.click();
-  await page.waitForURL(/\/jobs\/[0-9a-f-]{36}$/);
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
   const governedRunId = page.url().split('/').pop()!;
   await expect.poll(async () => {
     const response = await page.request.get(`/api/backend/runs/${governedRunId}`);
@@ -677,30 +678,30 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByLabel('From').fill(dateTimeLocal(new Date(Date.now() - 86_400_000)));
   await page.getByLabel('To', { exact: true }).fill(dateTimeLocal(new Date(Date.now() + 86_400_000)));
   await page.getByRole('button', { name: 'Apply' }).click();
-  await expect(page).toHaveURL(/\/jobs\?.*status=COMPLETED.*pipeline=/);
+  await expect(page).toHaveURL(/\/runs\?.*status=COMPLETED.*pipeline=/);
   await expect(page.getByRole('link', { name: new RegExp(definition.slug) })).toBeVisible();
   await page.getByRole('link', { name: new RegExp(definition.slug) }).click();
   await page.getByRole('link', { name: 'Back to Runs' }).click();
-  await expect(page).toHaveURL(/\/jobs\?.*status=COMPLETED.*pipeline=/);
-  await page.getByRole('link', { name: 'Governance' }).click();
-  await expect(page.getByLabel('ALLOW', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/runs\?.*status=COMPLETED.*pipeline=/);
+  await page.getByRole('link', { name: 'Decisions', exact: true }).click();
+  await expect(page.locator('[data-status="ALLOW"]')).toBeVisible();
   await page.getByLabel('Decision', { exact: true }).selectOption('ALLOW');
   await page.getByLabel('Pipeline slug').fill('missing-governance-pipeline');
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByRole('heading', { name: 'No governance decisions match these filters' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
-  await expect(page).toHaveURL(/\/governance$/);
+  await expect(page).toHaveURL(/\/decisions$/);
   await page.getByLabel('Decision', { exact: true }).selectOption('ALLOW');
   await page.getByLabel('Pipeline slug').fill(definition.slug);
   await page.getByLabel('Created from').fill(dateTimeLocal(new Date(Date.now() - 86_400_000)).split('T')[0]);
   await page.getByLabel('Created through').fill(dateTimeLocal(new Date(Date.now() + 86_400_000)).split('T')[0]);
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page).toHaveURL(/\/governance\?.*decision=ALLOW.*pipeline=/);
+  await expect(page).toHaveURL(/\/decisions\?.*decision=ALLOW.*pipeline=/);
   const governanceQuery = new URL(page.url()).search;
   await expect(page.getByText('Showing 1-1 of 1 decisions')).toBeVisible();
   await page.locator('tbody a').first().click();
-  await page.getByRole('link', { name: 'Back to Governance' }).click();
-  await expect(page).toHaveURL(`/governance${governanceQuery}`);
+  await page.getByRole('link', { name: 'Back to Decisions' }).click();
+  await expect(page).toHaveURL(`/decisions${governanceQuery}`);
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Revoke', exact: true }).click();
@@ -721,11 +722,12 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(resumedChecklist.getByRole('listitem').filter({ hasText: 'Publish a pipeline' }).getByLabel('Complete')).toBeVisible();
   await expect(resumedChecklist.getByRole('listitem').filter({ hasText: 'Complete your first run' }).getByLabel('Complete')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).first().click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 });

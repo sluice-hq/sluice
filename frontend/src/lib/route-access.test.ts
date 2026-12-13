@@ -6,7 +6,7 @@ describe('isPublicPath', () => {
     '%s is public', (path) => expect(isPublicPath(path)).toBe(true),
   );
 
-  it.each(['/app', '/assets', '/assets/upload', '/assets/abc', '/jobs', '/jobs/abc', '/pipelines', '/processors', '/governance', '/settings', '/quick-start'])(
+  it.each(['/app', '/media', '/media/upload', '/media/abc', '/runs', '/runs/abc', '/policies', '/processors', '/decisions', '/settings', '/developers'])(
     '%s is the console', (path) => expect(isPublicPath(path)).toBe(false),
   );
 
@@ -28,7 +28,7 @@ describe('isPublicPath', () => {
 describe('requiresSignIn', () => {
   it('sends a signed-out visitor away from the console only', () => {
     expect(requiresSignIn('/app', false)).toBe(true);
-    expect(requiresSignIn('/jobs/abc', false)).toBe(true);
+    expect(requiresSignIn('/runs/abc', false)).toBe(true);
     expect(requiresSignIn('/login', false)).toBe(false);
     expect(requiresSignIn('/', false)).toBe(false);
   });

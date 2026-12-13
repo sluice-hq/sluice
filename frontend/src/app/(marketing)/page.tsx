@@ -1,54 +1,71 @@
 import Link from 'next/link';
-import { ArrowRight, BadgeCheck, Boxes, Braces, CheckCircle2, ShieldCheck, Sparkles, Workflow } from 'lucide-react';
 import { SluiceBrand } from '@/components/brand/SluiceBrand';
+import { DecisionPath } from '@/components/domain/DecisionPath';
+import { exampleAllowedPath } from '@/components/domain/example-paths';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { cn } from '@/lib/utils';
 
-const proof = [
-  'Versioned pipelines and processor contracts',
-  'Direct uploads with durable run results',
-  'WebP compression and content-safety decisions',
-];
+// A server component with no client children: the page ships the framework runtime and nothing else.
+const facts = [
+  { title: 'Policies', detail: 'Versioned steps, published under an alias such as stable.' },
+  { title: 'Decisions', detail: 'Every allow, review and block is recorded and searchable.' },
+  { title: 'Webhooks', detail: 'A signed callback when a run ends.' },
+] as const;
 
 export default function LandingPage() {
   return (
-    <main className="min-h-screen overflow-hidden bg-background text-foreground">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <SluiceBrand href="/" size="medium" priority />
-        <div className="flex items-center gap-2">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
+        <SluiceBrand href="/" size="medium" />
+        <nav aria-label="Site" className="flex items-center gap-2">
           <Link href="/login" className={buttonVariants({ variant: 'ghost' })}>Sign in</Link>
-          <Link href="/signup" className={buttonVariants()}>Start building</Link>
-        </div>
+          <Link href="/signup" className={buttonVariants()}>Create a project</Link>
+        </nav>
       </header>
 
-      <section className="relative mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:pb-32 lg:pt-24">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-link"><Sparkles className="size-3.5" /> API-FIRST MEDIA PLATFORM</p>
-          <h1 className="mt-6 max-w-3xl text-3xl font-semibold leading-[1.04] tracking-tight sm:text-3xl">Turn media uploads into <span className="text-link">governed outputs.</span></h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">Sluice gives developer applications versioned media pipelines for validation, transformation, WebP compression, and policy checks—without rebuilding processing infrastructure.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/signup" className={cn(buttonVariants({ size: 'lg' }), 'h-auto gap-2 px-5 py-3 text-base font-semibold')}>Create a workspace <ArrowRight className="size-4" /></Link>
-            <Link href="/app" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-auto bg-card px-5 py-3 text-base font-semibold')}>Open dashboard</Link>
+      <main>
+        <section className="mx-auto max-w-6xl px-5 pb-12 pt-16 sm:px-8 sm:pt-24">
+          <h1 className="max-w-[14ch] text-[clamp(2.5rem,7vw,4.25rem)] font-extrabold leading-[1.02] tracking-tight">Image moderation for apps with uploads.</h1>
+          <div className="mt-8">
+            <Link href="/signup" className={buttonVariants({ size: 'lg' })}>Create a project</Link>
           </div>
-          <ul className="mt-9 space-y-3 text-sm text-muted-foreground">{proof.map((item) => <li key={item} className="flex items-center gap-3"><CheckCircle2 className="size-4 text-link" />{item}</li>)}</ul>
-        </div>
-        <div className="rounded-2xl border border-border bg-card/90 p-5 sm:p-7">
-          <p className="text-xs font-semibold text-muted-foreground">A real Sluice flow</p>
-          <div className="mt-5 space-y-3 font-mono text-sm"><Flow label="POST /uploads" detail="Direct upload URL" /><Flow label="POST /runs" detail="product-images@stable" active /><Flow label="COMPLETED" detail="image/webp · bytes saved" success /><Flow label="ALLOW" detail="content-safety decision" success /></div>
-          <p className="mt-6 border-t border-border pt-5 text-sm leading-6 text-muted-foreground">Every run preserves its pipeline version, processor facts, outputs, and governance decision for inspection or API polling.</p>
-        </div>
-      </section>
+        </section>
 
-      <section className="border-y border-border bg-card/35"><div className="mx-auto grid max-w-7xl gap-5 px-5 py-16 sm:grid-cols-3 sm:px-8">{[
-        [Workflow, 'Composable pipelines', 'Publish immutable versions your application invokes by slug.'],
-        [Boxes, 'Curated processors', 'Use bounded, manifest-backed transforms with declared compatibility.'],
-        [ShieldCheck, 'Governance included', 'Record ALLOW, REVIEW, or BLOCK decisions alongside run outcomes.'],
-      ].map(([Icon, title, detail]) => { const IconComponent = Icon as typeof Workflow; return <article key={title as string} className="rounded-xl border border-border bg-background/60 p-6"><IconComponent className="size-5 text-link" /><h2 className="mt-4 text-lg font-semibold">{title as string}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{detail as string}</p></article>; })}</div></section>
-      <section className="mx-auto max-w-7xl px-5 py-20 text-center sm:px-8"><BadgeCheck className="mx-auto size-6 text-link" /><h2 className="mt-4 text-3xl font-semibold tracking-tight">Build media infrastructure that your app can trust.</h2><p className="mx-auto mt-3 max-w-xl text-muted-foreground">Create a project, publish a pipeline, and exercise the developer API from the control plane.</p><Link href="/signup" className={cn(buttonVariants({ size: 'lg' }), 'mt-7 h-auto gap-2 px-5 py-3 text-base font-semibold')}>Get started <Braces className="size-4" /></Link></section>
-    </main>
+        <section aria-label="How an image is decided" className="mx-auto max-w-6xl px-5 pb-20 sm:px-8 sm:pb-24">
+          <div className="rounded-panel border border-border bg-card px-6 py-8 sm:px-8">
+            <DecisionPath gates={exampleAllowedPath} showMetrics label="Example decision path" />
+          </div>
+        </section>
+
+        <section className="border-y border-border bg-card">
+          <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 sm:px-8 md:grid-cols-3 md:gap-10">
+            {facts.map((fact) => (
+              <div key={fact.title}>
+                <h2 className="text-lg font-bold">{fact.title}</h2>
+                <p className="mt-2 text-base text-muted-foreground">{fact.detail}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-16 sm:px-8 sm:py-20 md:grid-cols-2 md:gap-10">
+          <h2 className="text-3xl font-extrabold tracking-tight">Upload, then run.</h2>
+          <pre tabIndex={0} className="overflow-x-auto rounded-container border border-border-strong bg-[#1e1f21] px-6 py-5 text-sm leading-7 text-[#ececea]">
+{`POST /api/v1/uploads
+POST /api/v1/uploads/{assetId}/complete
+POST /api/v1/runs
+{ "pipeline": "listing-photos", "alias": "stable",
+  "inputAssetId": "{assetId}" }
+
+{ "status": "COMPLETED",
+  "governance": {
+    "decision": "`}<span className="text-[#ef6b7e]">BLOCK</span>{`",
+    "provider": "azure-content-safety",
+    "categoryScores": { "Sexual": 4, "Hate": 0,
+      "SelfHarm": 0, "Violence": 0 },
+    "reasonCodes": ["sexual_severity_4"] } }`}
+          </pre>
+        </section>
+      </main>
+    </div>
   );
-}
-
-function Flow({ label, detail, active = false, success = false }: { label: string; detail: string; active?: boolean; success?: boolean }) {
-  return <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${active ? 'border-primary/50 bg-primary/10' : 'border-border bg-background/70'}`}><span className={success ? 'text-status-success' : 'text-foreground'}>{label}</span><span className="text-xs text-muted-foreground">{detail}</span></div>;
 }

@@ -1,4 +1,5 @@
-docs/
+docs/*
+!docs/screenshots/
 .agents/
 
 # Local architectural and agent context

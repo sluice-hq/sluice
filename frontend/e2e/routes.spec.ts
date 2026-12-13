@@ -37,7 +37,7 @@ interface RouteCase {
 }
 
 const publicRoutes: RouteCase[] = [
-  { route: '/', path: () => '/', ready: (page) => page.getByRole('link', { name: 'Create a workspace' }) },
+  { route: '/', path: () => '/', ready: (page) => page.getByRole('link', { name: 'Create a project' }).first() },
   { route: '/login', path: () => '/login', ready: (page) => page.getByRole('button', { name: 'Sign in', exact: true }) },
   { route: '/signup', path: () => '/signup', ready: (page) => page.getByRole('button', { name: 'Create account' }) },
   { route: '/forgot-password', path: () => '/forgot-password', ready: (page) => page.getByRole('button', { name: 'Send reset link' }) },
@@ -48,15 +48,15 @@ const publicRoutes: RouteCase[] = [
 
 const consoleRoutes: RouteCase[] = [
   { route: '/app', path: () => '/app', ready: (page) => page.getByRole('cell', { name: /\.(png|webp)$/ }).first() },
-  { route: '/assets', path: () => '/assets', ready: (page, seed) => page.getByRole('link', { name: seed.assetFilename }) },
-  { route: '/assets/upload', path: () => '/assets/upload', ready: (page) => page.getByRole('combobox', { name: 'Published pipeline' }) },
-  { route: '/assets/[id]', path: (seed) => `/assets/${seed.outputAssetId}`, ready: (page) => page.getByRole('heading', { name: 'Image preview' }) },
-  { route: '/jobs', path: () => '/jobs', ready: (page, seed) => page.getByRole('link', { name: new RegExp(seed.pipelineSlug) }).first() },
-  { route: '/jobs/[id]', path: (seed) => `/jobs/${seed.runId}`, ready: (page) => page.getByRole('link', { name: 'Download output' }) },
-  { route: '/pipelines', path: () => '/pipelines', ready: (page, seed) => page.getByRole('button', { name: new RegExp(seed.pipelineName) }) },
+  { route: '/media', path: () => '/media', ready: (page, seed) => page.getByRole('link', { name: seed.assetFilename }) },
+  { route: '/media/upload', path: () => '/media/upload', ready: (page) => page.getByRole('combobox', { name: 'Published pipeline' }) },
+  { route: '/media/[id]', path: (seed) => `/media/${seed.outputAssetId}`, ready: (page) => page.getByRole('heading', { name: 'Image preview' }) },
+  { route: '/runs', path: () => '/runs', ready: (page, seed) => page.getByRole('link', { name: new RegExp(seed.pipelineSlug) }).first() },
+  { route: '/runs/[id]', path: (seed) => `/runs/${seed.runId}`, ready: (page) => page.getByRole('link', { name: 'Download output' }) },
+  { route: '/policies', path: () => '/policies', ready: (page, seed) => page.getByRole('button', { name: new RegExp(seed.pipelineName) }) },
   { route: '/processors', path: () => '/processors', ready: (page) => page.getByRole('article').first() },
-  { route: '/governance', path: () => '/governance', ready: (page, seed) => page.getByRole('link', { name: seed.runId }) },
-  { route: '/quick-start', path: () => '/quick-start', ready: (page, seed) => page.getByRole('main').getByText(seed.pipelineSlug, { exact: true }) },
+  { route: '/decisions', path: () => '/decisions', ready: (page, seed) => page.getByRole('link', { name: seed.runId }) },
+  { route: '/developers', path: () => '/developers', ready: (page, seed) => page.getByRole('main').getByText(seed.pipelineSlug, { exact: true }) },
   { route: '/settings', path: () => '/settings', ready: (page, seed) => page.getByRole('main').getByText(seed.projectName).first() },
 ];
 
@@ -182,7 +182,7 @@ test.describe('console routes, signed out', () => {
     test(`${testCase.route} ends on the sign-in page`, async ({ page }) => {
       await page.goto(testCase.path({ outputAssetId: MISSING_ID, runId: MISSING_ID } as Seed));
       await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole('heading', { name: 'Sign in to Sluice' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     });
   }
 });

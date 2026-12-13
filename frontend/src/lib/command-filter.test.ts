@@ -18,8 +18,8 @@ describe('filterCommands', () => {
   });
 
   it('matches the start of any word in the name', () => {
-    expect(names('market')).toContain('Processor Market');
-    expect(names('start')).toContain('API Quick Start');
+    expect(names('media')).toEqual(['Media', 'Upload media']);
+    expect(names('upload')).toContain('Upload media');
   });
 
   it('matches keywords when the name does not match', () => {
@@ -28,7 +28,8 @@ describe('filterCommands', () => {
   });
 
   it('needs every word of the query to match', () => {
-    expect(names('quick start')).toEqual(['API Quick Start']);
+    expect(names('quick start')).toEqual(['Developers']);
+    expect(names('old governance')).toEqual([]);
     expect(names('quick overview')).toEqual([]);
   });
 
@@ -64,7 +65,7 @@ describe('console pages', () => {
   it('offers every page the navigation shows, once', () => {
     const hrefs = consolePages.map((page) => page.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    for (const href of ['/app', '/assets', '/jobs', '/pipelines', '/processors', '/governance', '/quick-start', '/settings', '/assets/upload']) {
+    for (const href of ['/app', '/decisions', '/media', '/runs', '/policies', '/processors', '/developers', '/settings', '/media/upload']) {
       expect(hrefs).toContain(href);
     }
   });

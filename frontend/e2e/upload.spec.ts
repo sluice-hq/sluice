@@ -14,7 +14,7 @@ async function choosePipeline(page: Page, seed: Seed) {
 const png = (name: string) => ({ name, mimeType: 'image/png', buffer: sampleImage() });
 
 test('starts with nothing selected and explains what to do first', async ({ page, seed }) => {
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   await expect(page.getByRole('heading', { name: 'Test a pipeline' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '1. Select the pipeline' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '2. Choose a compatible file' })).toBeVisible();
@@ -26,12 +26,12 @@ test('starts with nothing selected and explains what to do first', async ({ page
   const options = page.getByRole('listbox', { name: 'Published pipelines' }).getByRole('option');
   await expect(options.filter({ hasText: seed.pipelineName })).toContainText(`${seed.pipelineSlug} · Published v1`);
 
-  await page.getByRole('link', { name: 'Back to Assets' }).click();
-  await expect(page).toHaveURL(/\/assets$/);
+  await page.getByRole('link', { name: 'Back to Media' }).click();
+  await expect(page).toHaveURL(/\/media$/);
 });
 
 test('choosing a pipeline shows its limits, and a chosen file can be checked and removed', async ({ page, seed }) => {
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   await choosePipeline(page, seed);
   await expect(page.getByRole('note')).toContainText('Maximum file size:');
   await expect(page.getByRole('note')).toContainText('verified server-side up to');
@@ -57,7 +57,7 @@ test('a failed upload-URL request names the failed phase, and "Start over" clear
   await page.route('**/api/backend/uploads', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Storage is unavailable.' }) })
     : route.continue());
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   await choosePipeline(page, seed);
   await page.locator('#file-upload').setInputFiles(png('will-fail.png'));
   await page.getByRole('button', { name: 'Upload and create run' }).click();
@@ -85,7 +85,7 @@ test('a failed transfer is retried from the transfer phase, without asking for a
     }
     return route.continue();
   });
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   await choosePipeline(page, seed);
   await page.locator('#file-upload').setInputFiles(png('retry-transfer.png'));
   await page.getByRole('button', { name: 'Upload and create run' }).click();
@@ -106,13 +106,13 @@ test('a failed transfer is retried from the transfer phase, without asking for a
 });
 
 test('the run created by an upload opens from the confirmation', async ({ page, seed }) => {
-  await page.goto('/assets/upload');
+  await page.goto('/media/upload');
   await choosePipeline(page, seed);
   await page.locator('#file-upload').setInputFiles(png('view-run.png'));
   await page.getByRole('button', { name: 'Upload and create run' }).click();
   await expect(page.getByRole('heading', { name: 'Run created' })).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: 'View run' }).click();
-  await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Run details' })).toBeVisible();
   await expect(page.getByText(`Pipeline ${seed.pipelineSlug}`, { exact: false })).toBeVisible();
 });

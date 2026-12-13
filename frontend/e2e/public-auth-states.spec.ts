@@ -17,27 +17,24 @@ function mockJson(page: Page, url: string, status: number, body: unknown, header
 }
 
 test.describe('landing page', () => {
-  test('presents the product and links to sign in, sign up and the dashboard', async ({ page }) => {
+  test('presents the product and links to sign in and sign up', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Turn media uploads into governed outputs.');
-    for (const heading of ['Composable pipelines', 'Curated processors', 'Governance included']) {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Image moderation for apps with uploads.');
+    for (const heading of ['Policies', 'Decisions', 'Webhooks', 'Upload, then run.']) {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     }
-    for (const proof of ['Versioned pipelines and processor contracts', 'Direct uploads with durable run results', 'WebP compression and content-safety decisions']) {
-      await expect(page.getByText(proof)).toBeVisible();
-    }
+    await expect(page.getByRole('list', { name: 'Example decision path' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-    await expect(page.getByRole('link', { name: 'Start building' })).toHaveAttribute('href', '/signup');
-    await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
-    await expect(page.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/signup');
-    await expect(page.getByRole('link', { name: 'Open dashboard' })).toHaveAttribute('href', '/app');
+    for (const link of await page.getByRole('link', { name: 'Create a project' }).all()) {
+      await expect(link).toHaveAttribute('href', '/signup');
+    }
   });
 
-  test('"Open dashboard" sends a signed-out visitor to sign in', async ({ page }) => {
+  test('"Create a project" opens sign-up', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Open dashboard' }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: 'Sign in to Sluice' })).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Create a project' }).click();
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole('heading', { name: 'Create a project' })).toBeVisible();
   });
 
   test('"Sign in" opens the sign-in page', async ({ page }) => {
@@ -76,7 +73,7 @@ test.describe('sign-in page', () => {
     await page.goto('/login');
     await page.getByRole('link', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/\/signup$/);
-    await expect(page.getByRole('heading', { name: 'Create your workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create a project' })).toBeVisible();
     await page.getByRole('link', { name: 'Sign in' }).last().click();
     await expect(page).toHaveURL(/\/login$/);
     await page.getByRole('link', { name: 'Forgot your password?' }).click();

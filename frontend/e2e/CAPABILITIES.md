@@ -14,16 +14,19 @@ count pinned in `a11y-baseline.json`), no page errors, no unexpected console err
 is not in the baseline. It also records LCP and CLS to `test-results/web-vitals.json` (report only). Signed
 out, every console route must end on `/login`.
 
+`redirects.spec.ts` covers the old URLs: each of `/jobs`, `/jobs/<id>`, `/assets`, `/assets/<id>`, `/assets/upload`,
+`/governance`, `/pipelines` and `/quick-start`, with query strings, answers 308 with the new location.
+
 ## Public pages
 
 ### `/` (landing)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
-| Product pitch and calls to action render | public-auth-states | presents the product and links to sign in, sign up and the dashboard |
-| "Open dashboard" sends a signed-out visitor to sign in | public-auth-states | "Open dashboard" sends a signed-out visitor to sign in |
+| Headline, decision path and calls to action render | public-auth-states | presents the product and links to sign in and sign up |
+| "Create a project" opens sign-up | public-auth-states | "Create a project" opens sign-up |
 | "Sign in" opens the sign-in page | public-auth-states | "Sign in" opens the sign-in page |
-| "Create a workspace" opens sign-up | golden | landing step |
+| "Create a project" opens sign-up from the landing page | golden | landing step |
 | Route smoke, one h1, axe | routes | `/` loads, has one h1, no errors, passes the accessibility baseline |
 
 ### `/login`
@@ -94,19 +97,21 @@ out, every console route must end on `/login`.
 | Rate limit, outage and network failure | public-auth-states | reports a rate limit, an outage and a network failure |
 | Show and hide each password field independently | public-auth-states | shows and hides both password fields independently |
 
-## Console shell (every page below `/app`, `/assets`, `/jobs`, ...)
+## Console shell (every page below `/app`, `/media`, `/runs`, ...)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
-| Sidebar reaches all eight pages | shell | the sidebar reaches every console page |
-| Header "Build pipeline" button and the brand link | shell | the header "Build pipeline" button and the brand link navigate |
+| Rail reaches all eight pages, each with exactly one `h1` | shell | the sidebar reaches every console page |
+| The brand link goes to the overview | shell | the brand link goes to the overview |
+| Rail collapses to icons, remembers it across a reload, expands again | shell | the rail collapses to icons, remembers that across a reload, and expands again |
+| Header has the palette trigger and the theme switch | shell | the header has the palette trigger and the theme switch |
 | Mobile menu opens, reaches pages and closes | shell | the mobile menu reaches pages and closes after choosing one |
 | Skip link becomes visible on focus | golden | skip link step |
-| Session panel shows account and role in the selected project | shell | the session panel shows the account and the role in the selected project |
+| Rail shows account and role in the selected project | shell | the session panel shows the account and the role in the selected project |
 | Project switching reloads the data for that project | shell | switching project reloads the data for that project, and back again |
 | A failed project switch keeps the current project | shell | a failed project switch keeps the current project and says so |
 | Switch confirmation message | golden | project switch step |
-| Sign out clears the cookies and protects the console | shell | signing out clears the session cookies and protects the console |
+| Sign out (from the account menu) clears the cookies and protects the console | shell | signing out clears the session cookies and protects the console |
 | A failed sign-out keeps the session | shell | a failed sign-out keeps the session and says so |
 | Signed-out visitors cannot use the session API or the proxy | shell | the dashboard session API and proxy refuse anonymous calls |
 | Signed-out console routes end on sign-in | routes | `<route>` ends on the sign-in page |
@@ -124,7 +129,7 @@ out, every console route must end on `/login`.
 | Failed load | overview | reports a failed dashboard load |
 | Health indicator colours and latency units | - | Gap: not asserted beyond the list being present |
 
-## `/assets`
+## `/media` (was `/assets`)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -138,7 +143,7 @@ out, every console route must end on `/login`.
 | Previous and Next paging | assets | pages through a long list with Previous and Next |
 | Sorting | - | Gap: the page has no sort control |
 
-## `/assets/[id]`
+## `/media/[id]`
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -151,7 +156,7 @@ out, every console route must end on `/login`.
 | Preview of non-image media (video, audio, document) | - | Gap: the seed has only images |
 | Output asset preview from a run | golden | outputs step |
 
-## `/assets/upload` ("Test a pipeline")
+## `/media/upload` ("Test a pipeline")
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -165,7 +170,7 @@ out, every console route must end on `/login`.
 | Drag and drop of a file | - | Gap: Playwright can set files on the input but the drop target is not exercised |
 | File over the size limit | - | Gap: would need a file larger than the pipeline limit |
 
-## `/jobs` (Runs)
+## `/runs` (was `/jobs`)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -176,7 +181,7 @@ out, every console route must end on `/login`.
 | Failed load | runs | reports a failed load |
 | Previous and Next paging | runs | pages through a long list with Previous and Next |
 
-## `/jobs/[id]` (run detail)
+## `/runs/[id]` (run detail)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -190,7 +195,7 @@ out, every console route must end on `/login`.
 | Retried attempts, DLQ and cancelled states | - | Gap: only completed and failed (mocked) are shown |
 | Step details and outputs after a real upload | golden | run steps |
 
-## `/pipelines`
+## `/policies` (was `/pipelines`)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -206,12 +211,12 @@ out, every console route must end on `/login`.
 | Slug steps aside for one already in use | pipelines | the slug of a new pipeline steps aside for one that already exists |
 | "New pipeline" resets the editor | pipelines | "New pipeline" resets the editor after a pipeline was opened |
 | Search and state filter | pipelines | the search and state filters list the matching pipelines and report no match |
-| Arrive from Processor Market | pipelines | the processor picker opens from the Processor Market link for the selected release |
+| Arrive from Processors | pipelines | the processor picker opens from the Processors link for the selected release |
 | Save, validate, confirm and publish a real pipeline; processor picker; slider and number inputs | golden | pipeline steps |
 | Empty catalog prompt ("Enable a processor to start building"); catalog failure | golden | pipeline steps |
 | Creating a new version of a published pipeline | - | Gap: the page offers no way to edit a published pipeline, only to open it read-only |
 
-## `/processors` (Processor Market)
+## `/processors`
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -227,7 +232,7 @@ out, every console route must end on `/login`.
 | Enable, "Use in pipeline", disable with confirmation, search by output type | golden | market steps |
 | Failed catalog load | golden | catalog failure step |
 
-## `/governance`
+## `/decisions` (was `/governance`)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -242,7 +247,7 @@ out, every console route must end on `/login`.
 | Previous and Next paging | governance | pages through a long list with Previous and Next |
 | BLOCK and REVIEW decisions from real content | - | Gap: the content-safety provider in the local stack allows the sample image, so non-ALLOW rows come from mocked responses |
 
-## `/quick-start`
+## `/developers` (was `/quick-start`)
 
 | Capability | Spec | Test |
 | --- | --- | --- |
@@ -281,7 +286,7 @@ out, every console route must end on `/login`.
 
 These are facts about the current UI. The tests describe what exists and do not change it.
 
-- `/assets`, `/assets/[id]`, `/assets/upload`, `/jobs` and `/jobs/[id]` have no `h1`; they start at `h2`. The
-  expected counts are pinned in `a11y-baseline.json`.
+- Every console and public page now has exactly one `h1` (PR 1.2 fixed `/media`, `/media/[id]`, `/media/upload`,
+  `/runs` and `/runs/[id]`), so `a11y-baseline.json` pins no `h1` counts.
 - axe violations recorded in `a11y-baseline.json` are accepted as the current state; the check fails only on
   new ones.

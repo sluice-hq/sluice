@@ -37,7 +37,7 @@ export default function GovernancePage() {
   const navigate = (params: URLSearchParams) => {
     setFilterError('');
     const query = params.toString();
-    router.push(query ? `/governance?${query}` : '/governance');
+    router.push(query ? `/decisions?${query}` : '/decisions');
   };
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
@@ -60,7 +60,7 @@ export default function GovernancePage() {
     navigate(params);
   };
 
-  const resetFilters = () => { setFilterError(''); router.push('/governance'); };
+  const resetFilters = () => { setFilterError(''); router.push('/decisions'); };
   const removeFilter = (name: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete(name);
@@ -74,8 +74,8 @@ export default function GovernancePage() {
   };
   const runHref = (runId: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set('returnTo', 'governance');
-    return `/jobs/${runId}?${params.toString()}`;
+    params.set('returnTo', 'decisions');
+    return `/runs/${runId}?${params.toString()}`;
   };
   const activeFilters = [
     filters.decision ? ['decision', `Decision: ${filters.decision}`] : null,
@@ -86,8 +86,7 @@ export default function GovernancePage() {
 
   return <div className="space-y-6">
     <header>
-      <h1 className="flex items-center gap-2 text-2xl font-bold"><Shield className="h-6 w-6 text-link" />Governance decisions</h1>
-      <p className="mt-1 text-muted-foreground">Review persisted policy results across every governed run in this project.</p>
+      <h1 className="flex items-center gap-2 text-2xl font-bold"><Shield className="h-6 w-6 text-link" />Decisions</h1>
     </header>
 
     <form key={filterQuery} onSubmit={applyFilters} className="space-y-4 rounded-xl border border-border bg-card/60 p-4" aria-label="Filter governance decisions">

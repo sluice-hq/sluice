@@ -211,8 +211,7 @@ export default function QuickStartPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-12">
       <header>
-        <p className="text-xs font-semibold text-link">Developer integration</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">API Quick Start</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Developers</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">Upload directly to storage, finalize the asset, register a webhook, run a published pipeline, observe completion, download output, and verify the signed callback.</p>
       </header>
       <OnboardingChecklist />
@@ -236,8 +235,8 @@ export default function QuickStartPage() {
           <p className="mt-1 text-xs text-muted-foreground">Opened through your authenticated dashboard session; backend credentials stay server-side.</p>
         </div>
       </section>
-      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-block-line bg-block-subtle p-4 text-sm text-destructive">Quick Start context could not be loaded. Refresh before copying an example.</div>}
-      {!pipelinesQuery.isLoading && pipeline.startsWith('<') && <div role="note" className="rounded-xl border border-review-line bg-review-subtle p-4 text-sm"><Link href="/pipelines" className="font-semibold text-review hover:underline">Publish a pipeline</Link> to replace the pipeline placeholder automatically.</div>}
+      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-block-line bg-block-subtle p-4 text-sm text-block">Developer context could not be loaded. Refresh before copying an example.</div>}
+      {!pipelinesQuery.isLoading && pipeline.startsWith('<') && <div role="note" className="rounded-xl border border-review-line bg-review-subtle p-4 text-sm"><Link href="/policies" className="font-semibold text-review hover:underline">Publish a pipeline</Link> to replace the pipeline placeholder automatically.</div>}
       <section aria-labelledby="example-title" className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

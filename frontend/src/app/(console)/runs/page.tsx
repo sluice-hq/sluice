@@ -55,19 +55,18 @@ export default function JobsPage() {
     event.preventDefault(); const form = new FormData(event.currentTarget); const params = new URLSearchParams();
     const values = ['status', 'pipeline', 'from', 'to']; values.forEach((key) => { const value = String(form.get(key) ?? '').trim(); if (value) params.set(key, key === 'from' || key === 'to' ? new Date(value).toISOString() : value); });
     const query = params.toString();
-    router.push(query ? `/jobs?${query}` : '/jobs');
+    router.push(query ? `/runs?${query}` : '/runs');
   };
-  const resetFilters = () => router.push('/jobs');
-  const goToPage = (nextPage: number) => { const params = new URLSearchParams(searchParams.toString()); params.set('page', String(nextPage)); router.push(`/jobs?${params.toString()}`); };
+  const resetFilters = () => router.push('/runs');
+  const goToPage = (nextPage: number) => { const params = new URLSearchParams(searchParams.toString()); params.set('page', String(nextPage)); router.push(`/runs?${params.toString()}`); };
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
           <Activity className="w-6 h-6 text-muted-foreground" />
           Runs
-        </h2>
-        <p className="text-muted-foreground mt-1">Inspect durable pipeline executions, step results, and outputs.</p>
+        </h1>
       </div>
 
       <form key={filterQuery} onSubmit={updateFilters} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filter runs">
@@ -84,7 +83,7 @@ export default function JobsPage() {
         <EmptyState
           title={Object.values(filters).some(Boolean) ? 'No runs match these filters' : 'No runs found'}
           description={Object.values(filters).some(Boolean) ? 'Try broadening the filters or reset them.' : 'Runs are created by the developer API or the pipeline test console.'}
-          action={Object.values(filters).some(Boolean) ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : <Link href="/assets/upload"><Button variant="outline">Upload an asset</Button></Link>}
+          action={Object.values(filters).some(Boolean) ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : <Link href="/media/upload"><Button variant="outline">Upload an asset</Button></Link>}
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -103,13 +102,13 @@ export default function JobsPage() {
                 {pageData.content.map((run) => (
                   <tr key={run.id} className="group transition-colors hover:bg-muted/60">
                     <td className="px-6 py-4">
-                      <Link href={filterQuery ? `/jobs/${run.id}?${filterQuery}` : `/jobs/${run.id}`} className="font-medium text-link hover:underline">
+                      <Link href={filterQuery ? `/runs/${run.id}?${filterQuery}` : `/runs/${run.id}`} className="font-medium text-link hover:underline">
                         {run.pipeline?.slug ?? 'Not available'} <span className="font-mono text-xs text-muted-foreground">{run.pipeline?.version != null ? `v${run.pipeline.version}` : 'Not available'}</span>
                       </Link>
                       <p className="mt-1 font-mono text-xs text-muted-foreground">{run.id}</p>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs text-muted-foreground">
-                      {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="hover:text-link hover:underline">{run.inputAssetId}</Link> : 'Not available'}
+                      {run.inputAssetId ? <Link href={`/media/${run.inputAssetId}`} className="hover:text-link hover:underline">{run.inputAssetId}</Link> : 'Not available'}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{run.createdAt ? new Date(run.createdAt).toLocaleString() : 'Not available'}</td>
                     <td className="max-w-sm px-6 py-4 text-muted-foreground">{terminalSummary(run)}</td>

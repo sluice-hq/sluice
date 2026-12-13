@@ -1,4 +1,3 @@
-import { Check, Eye, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // The decision path: the gates a media item passes through, like the locks of a sluice. It shows which gate
@@ -118,10 +117,24 @@ const markerTone: Record<GateState, string> = {
   'not-reached': 'border-border-strong bg-transparent',
 };
 
-const glyphs = { allow: Check, review: Eye, block: X } as const;
+// Inline paths rather than lucide icons: lucide's icon component is a client component, so using it here would send the
+// icon runtime to every page that shows a path, public pages included. Same shapes as lucide's check, eye and x.
+const glyphPaths = {
+  allow: <path d="M20 6 9 17l-5-5" />,
+  review: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>,
+  block: <path d="M18 6 6 18M6 6l12 12" />,
+} as const;
+
+function Glyph({ state }: { state: 'allow' | 'review' | 'block' }) {
+  return (
+    <svg className="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {glyphPaths[state]}
+    </svg>
+  );
+}
 
 function Marker({ gate, size }: { gate: DecisionGate; size: 'full' | 'compact' }) {
-  const Glyph = size === 'full' && (gate.state === 'allow' || gate.state === 'review' || gate.state === 'block') ? glyphs[gate.state] : null;
+  const decidedState = size === 'full' && (gate.state === 'allow' || gate.state === 'review' || gate.state === 'block') ? gate.state : null;
   return (
     <span
       aria-hidden="true"
@@ -133,7 +146,7 @@ function Marker({ gate, size }: { gate: DecisionGate; size: 'full' | 'compact' }
         markerTone[gate.state],
       )}
     >
-      {Glyph && <Glyph className="size-3" strokeWidth={3} />}
+      {decidedState && <Glyph state={decidedState} />}
     </span>
   );
 }

@@ -24,8 +24,39 @@ Pipelines are built from versioned processors (validate, resize, strip metadata,
 
 > **Status:** the full product runs and is tested locally. The Azure deployment is defined in Terraform and validated offline, but **nothing has been deployed to Azure yet**. See [Deployment](#deployment).
 
+## Screenshots
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
+  <img src="docs/screenshots/overview-light.webp" alt="Sluice Overview page for the marketplace-prod project, showing run counts, recent assets and recent jobs">
+</picture>
+
+<p><sub>Overview</sub></p>
+
+<table>
+  <tr>
+    <td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/decisions-dark.webp">
+  <img src="docs/screenshots/decisions-light.webp" alt="Sluice Decisions page listing allowed, in review and blocked runs of the listing-photos policy">
+</picture>
+      <p><sub>Decisions</sub></p>
+    </td>
+    <td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.webp">
+  <img src="docs/screenshots/landing-light.webp" alt="Sluice landing page">
+</picture>
+      <p><sub>Landing page</sub></p>
+    </td>
+  </tr>
+</table>
+
+The images are generated from fixture data with no backend running. See [frontend/README.md](frontend/README.md).
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)

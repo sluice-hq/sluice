@@ -301,9 +301,9 @@ export default function UploadPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href="/assets"><Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground"><ArrowLeft className="mr-2 size-4" />Back to Assets</Button></Link>
+      <Link href="/media"><Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground"><ArrowLeft className="mr-2 size-4" />Back to Media</Button></Link>
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Test a pipeline</h2>
+        <h1 className="text-2xl font-bold tracking-tight">Test a pipeline</h1>
         <p className="mt-1 text-muted-foreground">Choose a published contract, upload compatible media directly to storage, and continue to the created run.</p>
       </div>
 
@@ -314,7 +314,7 @@ export default function UploadPage() {
             <h3 className="text-2xl font-semibold">Run created</h3>
             <p className="mt-2 max-w-md text-muted-foreground">The upload is verified and run <span className="font-mono text-foreground">{runId}</span> is queued. Open it to follow processing and download its output.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Button onClick={() => router.push(`/jobs/${runId}`)}>View run</Button>
+              <Button onClick={() => router.push(`/runs/${runId}`)}>View run</Button>
               <Button variant="outline" onClick={() => { setFile(null); clearAttempt(); }}>Test another file</Button>
             </div>
           </div>

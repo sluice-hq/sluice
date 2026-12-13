@@ -9,6 +9,8 @@
 //   { "public": 90, "console": 160,               // KB of gzipped JS per page
 //     "routes": { "public": ["/", ...], "console": ["/app", ...] },
 //     "overrides": { "/pipelines": 200 } }        // optional per-route KB
+// JS KB counts every <script src>, including Next's `noModule` polyfill chunk; Modern leaves that chunk out, which is what
+// a current browser downloads. The budget is checked against JS KB.
 // This script is REPORT-ONLY: it always exits 0 unless JS_BUDGET_ENFORCE=1 is set, in which case it exits 1
 // when any measured page is over its budget.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -65,10 +67,15 @@ function gzipKb(assetUrl) {
 function measure(file) {
   const html = readFileSync(file, 'utf8');
   const js = new Set();
+  const legacy = new Set();
   const css = new Set();
   for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
     const src = attribute(tag, 'src');
-    if (src && /\.js(\?|#|$)/.test(src)) js.add(src.split(/[?#]/)[0]);
+    if (src && /\.js(\?|#|$)/.test(src)) {
+      js.add(src.split(/[?#]/)[0]);
+      // Next's polyfill chunk is `noModule`: only browsers without ES modules download it, and none of the supported ones do.
+      if (/\snomodule\b/i.test(tag)) legacy.add(src.split(/[?#]/)[0]);
+    }
   }
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     const href = attribute(tag, 'href');
@@ -76,7 +83,7 @@ function measure(file) {
   }
   const total = (files) => [...files].reduce((sum, url) => sum + (gzipKb(url) ?? 0), 0);
   const missing = [...js, ...css].filter((url) => url.startsWith('/_next/static/') && gzipKb(url) === null);
-  return { jsBytes: total(js), cssBytes: total(css), jsFiles: js.size, cssFiles: css.size, missing };
+  return { jsBytes: total(js), legacyBytes: total(legacy), cssBytes: total(css), jsFiles: js.size, cssFiles: css.size, missing };
 }
 
 const pages = [...htmlFiles(appDir)].map((file) => {
@@ -88,6 +95,7 @@ const pages = [...htmlFiles(appDir)].map((file) => {
   return {
     route, group, budgetKb,
     jsGzipBytes: sizes.jsBytes, jsGzipKb: Number(jsKb.toFixed(1)),
+    legacyGzipKb: Number((sizes.legacyBytes / KB).toFixed(1)), modernGzipKb: Number(((sizes.jsBytes - sizes.legacyBytes) / KB).toFixed(1)),
     cssGzipBytes: sizes.cssBytes, cssGzipKb: Number((sizes.cssBytes / KB).toFixed(1)),
     jsFiles: sizes.jsFiles, cssFiles: sizes.cssFiles,
     overBudget: budgetKb !== null && jsKb > budgetKb,
@@ -98,11 +106,11 @@ const pages = [...htmlFiles(appDir)].map((file) => {
 const pad = (value, width, right = false) => (right ? String(value).padStart(width) : String(value).padEnd(width));
 const widths = { route: Math.max(5, ...pages.map((page) => page.route.length)), group: 7 };
 console.log(`\nCompressed (gzip) JavaScript and CSS per prerendered page${enforce ? ' [ENFORCING]' : ' [report only]'}\n`);
-console.log([pad('Route', widths.route), pad('Group', widths.group), pad('JS KB', 8, true), pad('CSS KB', 8, true), pad('JS files', 9, true), pad('Budget', 8, true), '  Status'].join('  '));
+console.log([pad('Route', widths.route), pad('Group', widths.group), pad('JS KB', 8, true), pad('Modern', 8, true), pad('CSS KB', 8, true), pad('JS files', 9, true), pad('Budget', 8, true), '  Status'].join('  '));
 for (const page of pages) {
   console.log([
     pad(page.route, widths.route), pad(page.group, widths.group), pad(page.jsGzipKb.toFixed(1), 8, true),
-    pad(page.cssGzipKb.toFixed(1), 8, true), pad(page.jsFiles, 9, true),
+    pad(page.modernGzipKb.toFixed(1), 8, true), pad(page.cssGzipKb.toFixed(1), 8, true), pad(page.jsFiles, 9, true),
     pad(page.budgetKb === null ? '-' : page.budgetKb, 8, true), `  ${page.overBudget ? 'OVER BUDGET' : page.budgetKb === null ? '' : 'ok'}`,
   ].join('  '));
 }

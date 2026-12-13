@@ -12,28 +12,27 @@ const MISSING_ID = '00000000-0000-0000-0000-000000000000';
 
 test.describe('asset list', () => {
   test('lists the uploaded asset with its facts and links to its detail page', async ({ page, seed }) => {
-    await page.goto('/assets');
-    await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
-    await expect(page.getByText('Manage and monitor all uploaded media assets.')).toBeVisible();
+    await page.goto('/media');
+    await expect(page.getByRole('heading', { level: 1, name: 'Media', exact: true })).toBeVisible();
     for (const column of ['Filename', 'Size', 'Type', 'Application reference', 'Uploaded', 'Status']) {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
     }
     const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: seed.assetFilename }) });
     await expect(row).toContainText('image/png');
     await expect(row).toContainText('Not provided');
-    await expect(row.getByLabel('COMPLETED')).toBeVisible();
+    await expect(row.locator('[data-status="COMPLETED"]')).toBeVisible();
     await expect(page.getByText(/Showing 1-\d+ of \d+ assets/)).toBeVisible();
 
     await row.getByRole('link', { name: seed.assetFilename }).click();
-    await expect(page).toHaveURL(new RegExp(`/assets/${seed.assetId}$`));
+    await expect(page).toHaveURL(new RegExp(`/media/${seed.assetId}$`));
     await expect(page.getByRole('heading', { name: seed.assetFilename })).toBeVisible();
   });
 
   test('the filename search narrows the list, shows the applied filter, and can be cleared', async ({ page, seed }) => {
-    await page.goto('/assets');
+    await page.goto('/media');
     await filenameField(page).fill(seed.assetFilename);
     await page.getByRole('button', { name: 'Apply filters' }).click();
-    await expect(page).toHaveURL(new RegExp(`/assets\\?q=${encodeURIComponent(seed.assetFilename).replace(/\./g, '\\.')}$`));
+    await expect(page).toHaveURL(new RegExp(`/media\\?q=${encodeURIComponent(seed.assetFilename).replace(/\./g, '\\.')}$`));
     await expect(page.getByRole('link', { name: seed.assetFilename })).toBeVisible();
     await expect(page.getByText(/Showing 1-1 of 1 assets/)).toBeVisible();
     await expect(page.getByLabel(`Remove Filename: ${seed.assetFilename}`)).toBeVisible();
@@ -44,13 +43,13 @@ test.describe('asset list', () => {
     await expect(page.getByRole('heading', { name: 'No assets match these filters' })).toBeVisible();
     await expect(page.getByText('Try removing a filter or broadening your search.')).toBeVisible();
     await page.getByRole('button', { name: 'Reset filters' }).click();
-    await expect(page).toHaveURL(/\/assets$/);
+    await expect(page).toHaveURL(/\/media$/);
     await expect(page.getByRole('link', { name: seed.assetFilename })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeDisabled();
   });
 
   test('status and media-family filters apply together and survive a reload', async ({ page, seed }) => {
-    await page.goto('/assets');
+    await page.goto('/media');
     await statusField(page).selectOption('COMPLETED');
     await mediaField(page).selectOption('image');
     await page.getByRole('button', { name: 'Apply filters' }).click();
@@ -72,12 +71,12 @@ test.describe('asset list', () => {
   });
 
   test('rejects a date range that ends before it starts', async ({ page }) => {
-    await page.goto('/assets');
+    await page.goto('/media');
     await page.getByLabel('Created from').fill('2026-06-10');
     await page.getByLabel('Created through').fill('2026-06-01');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'From date must not be after To date.' })).toBeVisible();
-    await expect(page).toHaveURL(/\/assets$/);
+    await expect(page).toHaveURL(/\/media$/);
   });
 
   test('shows the first-use empty state when the project has no assets', async ({ page }) => {
@@ -85,27 +84,27 @@ test.describe('asset list', () => {
       contentType: 'application/json',
       body: JSON.stringify({ content: [], number: 0, size: 20, numberOfElements: 0, totalElements: 0, totalPages: 0, first: true, last: true, empty: true }),
     }));
-    await page.goto('/assets');
+    await page.goto('/media');
     await expect(page.getByRole('heading', { name: 'No assets found' })).toBeVisible();
     await expect(page.getByText('Assets appear here after an API upload or pipeline test.')).toBeVisible();
     await page.getByRole('link', { name: 'Test your first pipeline' }).click();
-    await expect(page).toHaveURL(/\/assets\/upload$/);
+    await expect(page).toHaveURL(/\/media\/upload$/);
   });
 
   test('reports a failed load and offers a reset', async ({ page }) => {
     await page.route('**/api/backend/assets?*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Assets are unavailable' }) }));
-    await page.goto('/assets?q=anything');
+    await page.goto('/media?q=anything');
     await expect(page.getByRole('heading', { name: 'Error loading assets' })).toBeVisible();
     await expect(page.getByText('Assets are unavailable')).toBeVisible();
     await page.unroute('**/api/backend/assets?*');
     await page.getByRole('button', { name: 'Reset filters' }).click();
-    await expect(page).toHaveURL(/\/assets$/);
+    await expect(page).toHaveURL(/\/media$/);
   });
 
   test('"Test a pipeline" opens the upload page', async ({ page }) => {
-    await page.goto('/assets');
+    await page.goto('/media');
     await page.getByRole('button', { name: 'Test a pipeline' }).click();
-    await expect(page).toHaveURL(/\/assets\/upload$/);
+    await expect(page).toHaveURL(/\/media\/upload$/);
   });
 
   test('pages through a long list with Previous and Next', async ({ page, seed }) => {
@@ -119,24 +118,24 @@ test.describe('asset list', () => {
         content: [asset], number, size: 20, numberOfElements: 1, totalElements: 21, totalPages: 2, first: number === 0, last: number === 1, empty: false,
       }) });
     });
-    await page.goto('/assets');
+    await page.goto('/media');
     await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await expect(page.getByText('Showing 1-1 of 21 assets')).toBeVisible();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(page).toHaveURL(/\/assets\?page=1$/);
+    await expect(page).toHaveURL(/\/media\?page=1$/);
     await expect(page.getByText('Showing 21-21 of 21 assets')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Previous' }).click();
-    await expect(page).toHaveURL(/\/assets\?page=0$/);
+    await expect(page).toHaveURL(/\/media\?page=0$/);
   });
 });
 
 test.describe('asset detail', () => {
   test('shows the source asset: facts, preview, download and empty lineage', async ({ page, seed }) => {
-    await page.goto(`/assets/${seed.assetId}`);
+    await page.goto(`/media/${seed.assetId}`);
     await expect(page.getByRole('heading', { name: seed.assetFilename })).toBeVisible();
     await expect(page.getByText(seed.assetId, { exact: true })).toBeVisible();
-    await expect(page.getByLabel('COMPLETED')).toBeVisible();
+    await expect(page.locator('[data-status="COMPLETED"]')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'File Size' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Content Type' })).toBeVisible();
     await expect(page.getByText('image/png', { exact: true })).toBeVisible();
@@ -162,21 +161,21 @@ test.describe('asset detail', () => {
   });
 
   test('an output asset links back to the run that produced it', async ({ page, seed }) => {
-    await page.goto(`/assets/${seed.outputAssetId}`);
+    await page.goto(`/media/${seed.outputAssetId}`);
     await expect(page.getByRole('heading', { name: seed.outputFilename })).toBeVisible();
     await expect(page.getByText('image/webp', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: `Download ${seed.outputFilename}` })).toBeVisible();
     const producingRun = page.getByRole('link', { name: seed.runId, exact: true });
-    await expect(producingRun).toHaveAttribute('href', `/jobs/${seed.runId}`);
+    await expect(producingRun).toHaveAttribute('href', `/runs/${seed.runId}`);
     await producingRun.click();
-    await expect(page).toHaveURL(new RegExp(`/jobs/${seed.runId}$`));
+    await expect(page).toHaveURL(new RegExp(`/runs/${seed.runId}$`));
     await expect(page.getByRole('heading', { name: 'Run details' })).toBeVisible();
   });
 
-  test('"Back to Assets" returns to the list', async ({ page, seed }) => {
-    await page.goto(`/assets/${seed.assetId}`);
-    await page.getByRole('link', { name: 'Back to Assets' }).click();
-    await expect(page).toHaveURL(/\/assets$/);
+  test('"Back to Media" returns to the list', async ({ page, seed }) => {
+    await page.goto(`/media/${seed.assetId}`);
+    await page.getByRole('link', { name: 'Back to Media' }).click();
+    await expect(page).toHaveURL(/\/media$/);
   });
 
   test('a pending upload has no preview or download yet', async ({ page, seed }) => {
@@ -184,18 +183,18 @@ test.describe('asset detail', () => {
       id: MISSING_ID, filename: 'pending.png', size: 2048, contentType: 'image/png', uploadStatus: 'PENDING',
       createdAt: new Date().toISOString(), parentAssetId: seed.assetId, producingJobId: null, externalSubjectId: null, externalReference: null,
     }) }));
-    await page.goto(`/assets/${MISSING_ID}`);
+    await page.goto(`/media/${MISSING_ID}`);
     await expect(page.getByRole('heading', { name: 'pending.png' })).toBeVisible();
-    await expect(page.getByLabel('PENDING')).toBeVisible();
+    await expect(page.locator('[data-status="PENDING"]')).toBeVisible();
     await expect(page.getByText('This asset is pending upload verification.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Image preview' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Download / })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: seed.assetId })).toHaveAttribute('href', `/assets/${seed.assetId}`);
+    await expect(page.getByRole('link', { name: seed.assetId })).toHaveAttribute('href', `/media/${seed.assetId}`);
   });
 
   test('an unknown asset reports an error and still offers the way back', async ({ page }) => {
-    await page.goto(`/assets/${MISSING_ID}`);
+    await page.goto(`/media/${MISSING_ID}`);
     await expect(page.getByRole('heading', { name: 'Error Loading Asset' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to Assets' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to Media' })).toBeVisible();
   });
 });
