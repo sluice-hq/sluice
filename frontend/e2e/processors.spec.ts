@@ -1,25 +1,31 @@
+import { skipServerPrefetch } from './support/prefetch';
 import { AUTH_STATE, expect, test } from './support/seed';
 
 test.use({ storageState: AUTH_STATE });
 
-const articleTitles = (page: import('@playwright/test').Page) => page.getByRole('article').getByRole('heading', { level: 2 }).allTextContents();
+const articleTitles = (page: import('@playwright/test').Page) => page.getByRole('article').getByRole('heading', { level: 3 }).allTextContents();
 
-test('shows every processor with the facts upfront', async ({ page }) => {
+test('shows every processor with the essentials upfront and the rest under Details', async ({ page }) => {
   await page.goto('/processors');
   await expect(page.getByRole('heading', { level: 1, name: 'Processors', exact: true })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'processors' })).toHaveText('7 of 7 processors');
   await expect(page.getByRole('article')).toHaveCount(7);
 
   const resize = page.getByRole('article').filter({ hasText: 'Image Resize' });
+  await expect(resize.getByText('Accepts')).toBeVisible();
+  await expect(resize.getByText('Produces')).toBeVisible();
+  await expect(resize.getByText('Enabled', { exact: true }).first()).toBeVisible();
+  // The rest is behind Details.
+  await expect(resize.getByRole('heading', { name: 'Runtime budgets' })).toBeHidden();
+  await resize.getByText('Details', { exact: true }).click();
   for (const heading of ['Compatibility', 'Runtime budgets', 'Configuration contract', 'Pipeline step example', 'Release notes']) {
     await expect(resize.getByRole('heading', { name: heading })).toBeVisible();
   }
-  await expect(resize.getByText('Accepts')).toBeVisible();
-  await expect(resize.getByText('Enabled', { exact: true }).first()).toBeVisible();
   await expect(resize.getByText('time budget', { exact: true })).toBeVisible();
   await expect(resize.getByText('maxWidth')).toBeVisible();
 
   const safety = page.getByRole('article').filter({ hasText: 'Content Safety' });
+  await safety.getByText('Details', { exact: true }).click();
   await expect(safety.getByText(/Azure execution requires a static JPEG, PNG or WebP of at most 4 MB/)).toBeVisible();
 });
 
@@ -30,13 +36,13 @@ test('the category filter narrows the market, shows a chip, and is shareable by 
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByRole('article')).toContainText('Content Safety');
   await expect(page.getByRole('status').filter({ hasText: 'processors' })).toHaveText('1 of 7 processors');
-  await expect(page.getByRole('button', { name: /category: governance/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Category: Governance/ })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('combobox', { name: /^Category/ })).toHaveValue('governance');
   await expect(page.getByRole('article')).toHaveCount(1);
 
-  await page.getByRole('button', { name: /category: governance/ }).click();
+  await page.getByRole('button', { name: /Category: Governance/ }).click();
   await expect(page).not.toHaveURL(/category=/);
   await expect(page.getByRole('article')).toHaveCount(7);
 });
@@ -128,8 +134,9 @@ test('an enable that the API rejects is reported and the release stays disabled'
 });
 
 test('lists an empty catalog plainly', async ({ page }) => {
+  await skipServerPrefetch(page);
   await page.route('**/processor-releases', (route) => route.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.goto('/processors');
-  await expect(page.getByText('No processor releases are published yet.')).toBeVisible();
+  await expect(page.getByText('No processors yet')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
 });

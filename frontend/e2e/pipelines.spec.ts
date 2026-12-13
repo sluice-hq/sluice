@@ -56,7 +56,7 @@ test('the selected processor shows its contract and warns when the previous outp
   await page.goto('/policies');
   await page.getByRole('button', { name: /WebP delivery/ }).click();
   const steps = page.getByRole('region', { name: 'Pipeline definition steps' });
-  await expect(steps.getByText('WebP Encoder · v2.0.0').first()).toBeVisible();
+  await expect(steps.getByText('WebP Encoder v2.0.0').first()).toBeVisible();
   await expect(steps.getByText(/Accepts .* produces image\/webp/)).toBeVisible();
   await expect(page.getByLabel('quality number')).toBeVisible();
   await page.getByLabel('Input MIME types').fill('application/pdf');
@@ -101,7 +101,7 @@ test('an existing published pipeline opens read-only with its version history an
   await expect(page.getByLabel('Name')).toBeDisabled();
   await expect(page.getByLabel('Description')).toHaveValue('Created by the e2e setup');
   await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
-  await expect(page.getByText(/^v1 PUBLISHED · stable$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Versions' }).getByRole('listitem').first()).toContainText(/v1.*Published.*Stable/);
   await expect(page.getByLabel('Pipeline slug')).toHaveValue(seed.pipelineSlug);
   await expect(page.getByRole('button', { name: 'Publish immutable version' })).toBeDisabled();
   expect((await stepIds(page))).toEqual(['govern', 'resize', 'encode']);

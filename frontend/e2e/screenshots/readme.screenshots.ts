@@ -26,9 +26,9 @@ interface Shot {
   height?: number;
 }
 
-// Pages shown in the README today. Policies and sign-in join once their redesign lands (PR 1.4),
-// so the committed images never show a page mid-redesign. Add a name here to capture it again.
-const README_PAGES = new Set(['landing', 'overview', 'decisions', 'media']);
+// Pages shown in the README today. Sign-in joins once its redesign lands, so the committed images never show a page
+// mid-redesign. Add a name here to capture it again.
+const README_PAGES = new Set(['landing', 'overview', 'decisions', 'media', 'policies', 'processors']);
 
 const ALL_SHOTS: Shot[] = [
   { name: 'landing', path: '/', signedIn: false, height: 1000, ready: (page) => expect(page.getByRole('heading', { level: 1 })).toBeVisible() },
@@ -36,6 +36,7 @@ const ALL_SHOTS: Shot[] = [
   { name: 'overview', path: '/app', signedIn: true, ready: (page) => expect(page.getByRole('link', { name: 'oak-dresser-front.jpg' }).or(page.getByText('oak-dresser-front.jpg')).first()).toBeVisible() },
   { name: 'decisions', path: '/decisions', signedIn: true, ready: (page) => expect(page.getByText('Showing 1-20 of 1,237 decisions')).toBeVisible() },
   { name: 'media', path: '/media', signedIn: true, ready: (page) => expect(page.getByRole('link', { name: 'oak-dresser-front.jpg' })).toBeVisible() },
+  { name: 'processors', path: '/processors', signedIn: true, ready: (page) => expect(page.getByRole('article').first()).toBeVisible() },
   {
     name: 'policies', path: '/policies', signedIn: true,
     ready: (page) => expect(page.getByRole('button', { name: /Listing photos/ })).toBeVisible(),
@@ -44,7 +45,7 @@ const ALL_SHOTS: Shot[] = [
       await page.getByRole('button', { name: /Listing photos/ }).click();
       await expect(page.getByLabel('Name')).toHaveValue('Listing photos');
       await expect(page.getByLabel('Pipeline slug')).toHaveValue('listing-photos');
-      await expect(page.getByText('v3 PUBLISHED')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Versions' }).getByRole('listitem').first()).toContainText('v3');
     },
   },
 ];

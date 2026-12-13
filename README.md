@@ -52,6 +52,25 @@ Pipelines are built from versioned processors (validate, resize, strip metadata,
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/policies-dark.webp">
+  <img src="docs/screenshots/policies-light.webp" alt="Sluice Policies page with the listing-photos pipeline open, showing its flow from input types through four steps to a WebP output">
+</picture>
+      <p><sub>Policies</sub></p>
+    </td>
+    <td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/processors-dark.webp">
+  <img src="docs/screenshots/processors-light.webp" alt="Sluice Processors page with filters and processors grouped by category">
+</picture>
+      <p><sub>Processors</sub></p>
+    </td>
+  </tr>
+</table>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.webp">
   <img src="docs/screenshots/landing-light.webp" alt="Sluice landing page">

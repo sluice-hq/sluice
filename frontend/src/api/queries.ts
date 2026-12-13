@@ -2,6 +2,8 @@ import { queryOptions } from '@tanstack/react-query';
 import { fetchApi } from './client';
 import { assetsPath, type AssetFilters } from './assets';
 import { governanceRunsPath, runsPath, type GovernanceRunFilters, type RunFilters } from './runs';
+import type { PipelineSummary } from './pipelines';
+import type { ProjectProcessorRelease } from './processors';
 import type { Asset, DashboardOverview, Page, RunDetails } from './types';
 
 /**
@@ -96,5 +98,20 @@ export function decisionListQuery(state: QueryState, fetcher: Fetcher = browserF
   return queryOptions({
     queryKey: ['runs', 'governance', page, DECISION_PAGE_SIZE, state.toString()],
     queryFn: () => fetcher<Page<RunDetails>>(governanceRunsPath(page, DECISION_PAGE_SIZE, filters)),
+  });
+}
+
+export function pipelineListQuery(fetcher: Fetcher = browserFetch) {
+  return queryOptions({
+    queryKey: ['pipelines'],
+    queryFn: () => fetcher<PipelineSummary[]>('/pipelines'),
+  });
+}
+
+/** The processor releases of one project, enabled or not. The key starts with 'project-processor-releases' so a change invalidates it. */
+export function projectProcessorReleasesQuery(projectId: string, fetcher: Fetcher = browserFetch) {
+  return queryOptions({
+    queryKey: ['project-processor-releases', projectId],
+    queryFn: () => fetcher<ProjectProcessorRelease[]>(`/projects/${projectId}/processor-releases`),
   });
 }
