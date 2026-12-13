@@ -109,7 +109,7 @@ export default function LoginPage() {
     <AuthShell eyebrow="Welcome back" title="Sign in to Sluice" subtitle="Manage your media pipelines, runs, and developer access in one place.">
       <form noValidate onSubmit={submit} className="mt-9 space-y-5">
         {alert && (
-          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+          <div role="alert" className="rounded-lg border border-block-line bg-block-subtle px-3 py-2.5 text-sm text-destructive">
             {alert}
           </div>
         )}
@@ -148,8 +148,8 @@ export default function LoginPage() {
         <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={busy} aria-busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
-        <p className="text-center text-sm"><Link className="text-link underline-offset-4 hover:underline" href="/forgot-password">Forgot your password?</Link></p>
-        <p className="text-center text-sm text-muted-foreground">New to Sluice? <Link className="text-link underline-offset-4 hover:underline" href="/signup">Create an account</Link></p>
+        <p className="text-center text-sm"><Link className="text-link underline underline-offset-4" href="/forgot-password">Forgot your password?</Link></p>
+        <p className="text-center text-sm text-muted-foreground">New to Sluice? <Link className="text-link underline underline-offset-4" href="/signup">Create an account</Link></p>
       </form>
     </AuthShell>
   );

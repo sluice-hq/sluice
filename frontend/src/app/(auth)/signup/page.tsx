@@ -126,7 +126,7 @@ export default function SignupPage() {
     <AuthShell eyebrow="Start building" title="Create your workspace" subtitle="Set up your first project for media-processing APIs and pipelines.">
         <form noValidate onSubmit={submit} className="mt-9 space-y-5">
           {alert && (
-            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+            <div role="alert" className="rounded-lg border border-block-line bg-block-subtle px-3 py-2.5 text-sm text-destructive">
               {alert}
             </div>
           )}
@@ -182,7 +182,7 @@ export default function SignupPage() {
           <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={busy} aria-busy={busy}>
             {busy ? 'Creating account…' : 'Create account'}
           </Button>
-          <p className="text-center text-sm text-muted-foreground">Already registered? <Link className="text-link underline-offset-4 hover:underline" href="/login">Sign in</Link></p>
+          <p className="text-center text-sm text-muted-foreground">Already registered? <Link className="text-link underline underline-offset-4" href="/login">Sign in</Link></p>
         </form>
     </AuthShell>
   );

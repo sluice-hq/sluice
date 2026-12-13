@@ -37,10 +37,10 @@ function ConfirmEmailForm() {
 
   return <AuthShell eyebrow="Email verification" title="Confirm your email" subtitle="This link can be used once and expires automatically for your protection.">
     <div className="mt-9 space-y-5">
-      {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-block-line bg-block-subtle px-3 py-2.5 text-sm text-destructive">{error}</div>}
       {message && <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm">{message}</div>}
       <Button type="button" className="h-11 w-full text-sm font-semibold" disabled={!token || busy || Boolean(message)} aria-busy={busy} onClick={confirm}>{busy ? 'Verifying email…' : 'Verify email'}</Button>
-      <p className="text-center text-sm text-muted-foreground">{message ? <><Link className="text-link underline-offset-4 hover:underline" href="/app">Open dashboard</Link> or <Link className="text-link underline-offset-4 hover:underline" href="/login">sign in</Link></> : <Link className="text-link underline-offset-4 hover:underline" href="/verify-email">Request a new link</Link>}</p>
+      <p className="text-center text-sm text-muted-foreground">{message ? <><Link className="text-link underline underline-offset-4" href="/app">Open dashboard</Link> or <Link className="text-link underline underline-offset-4" href="/login">sign in</Link></> : <Link className="text-link underline underline-offset-4" href="/verify-email">Request a new link</Link>}</p>
     </div>
   </AuthShell>;
 }

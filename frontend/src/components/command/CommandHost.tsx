@@ -46,7 +46,6 @@ export function CommandHost() {
       <button
         type="button"
         data-slot="command-trigger"
-        aria-label="Search or jump to"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         onClick={() => open('palette')}
@@ -55,7 +54,7 @@ export function CommandHost() {
         className="inline-flex h-10 items-center gap-3 rounded-lg border border-border-strong bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Search className="size-4" aria-hidden="true" />
-        <span className="hidden lg:inline">Search or jump to</span>
+        <span className="sr-only lg:not-sr-only">Search or jump to</span>
         <kbd className="hidden rounded-sm border border-border-strong px-1.5 text-xs lg:inline" aria-hidden="true">
           {keyLabel('Mod', apple)} K
         </kbd>

@@ -15,7 +15,7 @@ const badgeVariants = cva(
         destructive: "border-block-line bg-block-subtle text-block",
         outline: "border-border-strong text-foreground [a]:hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
-        link: "text-link underline-offset-4 hover:underline",
+        link: "text-link underline underline-offset-4",
         allow: "border-allow-line bg-allow-subtle text-allow",
         review: "border-review-line bg-review-subtle text-review",
         block: "border-block-line bg-block-subtle text-block",

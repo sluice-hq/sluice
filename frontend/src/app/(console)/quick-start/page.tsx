@@ -236,7 +236,7 @@ export default function QuickStartPage() {
           <p className="mt-1 text-xs text-muted-foreground">Opened through your authenticated dashboard session; backend credentials stay server-side.</p>
         </div>
       </section>
-      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">Quick Start context could not be loaded. Refresh before copying an example.</div>}
+      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-block-line bg-block-subtle p-4 text-sm text-destructive">Quick Start context could not be loaded. Refresh before copying an example.</div>}
       {!pipelinesQuery.isLoading && pipeline.startsWith('<') && <div role="note" className="rounded-xl border border-review-line bg-review-subtle p-4 text-sm"><Link href="/pipelines" className="font-semibold text-review hover:underline">Publish a pipeline</Link> to replace the pipeline placeholder automatically.</div>}
       <section aria-labelledby="example-title" className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
