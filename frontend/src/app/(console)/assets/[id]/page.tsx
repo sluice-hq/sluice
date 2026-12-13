@@ -51,7 +51,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-xl border border-border shadow-sm">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-white">
+              <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-foreground">
                 <FileVideo className="w-6 h-6 text-muted-foreground" />
                 {asset.filename}
               </h2>
@@ -65,7 +65,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
                <HardDrive className="w-5 h-5 text-muted-foreground mt-0.5" />
                <div>
                   <h3 className="text-sm font-medium text-muted-foreground">File Size</h3>
-                  <p className="text-lg font-semibold mt-1 text-white">{formatBytes(asset.size)}</p>
+                  <p className="text-lg font-semibold mt-1 text-foreground">{formatBytes(asset.size)}</p>
                </div>
             </div>
             
@@ -73,7 +73,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
                <FileVideo className="w-5 h-5 text-muted-foreground mt-0.5" />
                <div>
                   <h3 className="text-sm font-medium text-muted-foreground">Content Type</h3>
-                  <p className="text-lg font-semibold mt-1 text-white">{asset.contentType}</p>
+                  <p className="text-lg font-semibold mt-1 text-foreground">{asset.contentType}</p>
                </div>
             </div>
 
@@ -81,7 +81,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
                <Calendar className="w-5 h-5 text-muted-foreground mt-0.5" />
                <div>
                   <h3 className="text-sm font-medium text-muted-foreground">Uploaded At</h3>
-                  <p className="text-lg font-semibold mt-1 text-white">{new Date(asset.createdAt).toLocaleString()}</p>
+                  <p className="text-lg font-semibold mt-1 text-foreground">{new Date(asset.createdAt).toLocaleString()}</p>
                </div>
             </div>
           </div>
@@ -89,13 +89,13 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
           {isCompleted && asset.contentType.toLowerCase().startsWith('image/') && (
             <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="asset-preview-heading">
               <div className="flex items-center gap-2">
-                <ImageIcon className="size-5 text-primary" />
+                <ImageIcon className="size-5 text-link" />
                 <h3 id="asset-preview-heading" className="font-semibold">Image preview</h3>
               </div>
               {/* This route keeps storage URLs and short-lived links on the server. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                className="mt-4 max-h-[32rem] w-auto max-w-full rounded-lg border border-border bg-black/20 object-contain"
+                className="mt-4 max-h-[32rem] w-auto max-w-full rounded-lg border border-border bg-stage object-contain"
                 src={`/api/downloads/assets/${asset.id}?inline=1`}
                 alt={`Preview of ${asset.filename}`}
               />
@@ -115,17 +115,17 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
 
             <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="asset-lineage-heading">
               <div className="flex items-center gap-2">
-                <GitBranch className="size-5 text-primary" />
+                <GitBranch className="size-5 text-link" />
                 <h3 id="asset-lineage-heading" className="font-semibold">Lineage</h3>
               </div>
               <dl className="mt-4 space-y-3 text-sm">
                 <div>
                   <dt className="text-muted-foreground">Parent asset</dt>
-                  <dd className="mt-1">{asset.parentAssetId ? <Link className="font-mono text-primary hover:underline" href={`/assets/${asset.parentAssetId}`}>{asset.parentAssetId}</Link> : 'Not available'}</dd>
+                  <dd className="mt-1">{asset.parentAssetId ? <Link className="font-mono text-link hover:underline" href={`/assets/${asset.parentAssetId}`}>{asset.parentAssetId}</Link> : 'Not available'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Producing run</dt>
-                  <dd className="mt-1">{asset.producingJobId ? <Link className="inline-flex items-center gap-1 font-mono text-primary hover:underline" href={`/jobs/${asset.producingJobId}`}><Activity className="size-3.5" />{asset.producingJobId}</Link> : 'Not available'}</dd>
+                  <dd className="mt-1">{asset.producingJobId ? <Link className="inline-flex items-center gap-1 font-mono text-link hover:underline" href={`/jobs/${asset.producingJobId}`}><Activity className="size-3.5" />{asset.producingJobId}</Link> : 'Not available'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Upload state</dt>

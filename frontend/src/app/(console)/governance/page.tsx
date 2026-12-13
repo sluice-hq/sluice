@@ -86,7 +86,7 @@ export default function GovernancePage() {
 
   return <div className="space-y-6">
     <header>
-      <h1 className="flex items-center gap-2 text-2xl font-bold"><Shield className="h-6 w-6 text-primary" />Governance decisions</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-bold"><Shield className="h-6 w-6 text-link" />Governance decisions</h1>
       <p className="mt-1 text-muted-foreground">Review persisted policy results across every governed run in this project.</p>
     </header>
 
@@ -94,7 +94,7 @@ export default function GovernancePage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <div className="space-y-1.5">
           <label htmlFor="governance-decision" className="block text-xs font-medium text-muted-foreground">Decision</label>
-          <select id="governance-decision" name="decision" defaultValue={filters.decision} className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm">
+          <select id="governance-decision" name="decision" defaultValue={filters.decision} className="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm">
             <option value="">Any decision</option><option value="ALLOW">ALLOW</option><option value="REVIEW">REVIEW</option><option value="BLOCK">BLOCK</option>
           </select>
         </div>
@@ -118,7 +118,7 @@ export default function GovernancePage() {
       {filterError ? <p role="alert" className="text-sm text-destructive">{filterError}</p> : null}
       {activeFilters.length ? <div className="flex flex-wrap items-center gap-2" aria-label="Applied governance filters">
         <span className="text-xs text-muted-foreground">Applied:</span>
-        {activeFilters.map(([name, label]) => <button key={name} type="button" onClick={() => removeFilter(name)} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove ${label}`}>
+        {activeFilters.map(([name, label]) => <button key={name} type="button" onClick={() => removeFilter(name)} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-link transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove ${label}`}>
           {label}<X className="size-3" />
         </button>)}
       </div> : null}
@@ -134,11 +134,11 @@ export default function GovernancePage() {
       : <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="border-b border-border bg-background/50 text-xs uppercase text-muted-foreground"><tr>
+            <thead className="border-b border-border bg-background/50 text-xs text-muted-foreground"><tr>
               <th className="px-5 py-3">Run</th><th className="px-5 py-3">Pipeline</th><th className="px-5 py-3">Decision</th><th className="px-5 py-3">Provider</th><th className="px-5 py-3">Created</th>
             </tr></thead>
-            <tbody className="divide-y divide-border">{pageData.content.map((run) => <tr key={run.id} className="transition-colors hover:bg-white/5">
-              <td className="px-5 py-4 font-mono text-xs"><Link className="text-primary hover:underline" href={runHref(run.id)}>{run.id}</Link></td>
+            <tbody className="divide-y divide-border">{pageData.content.map((run) => <tr key={run.id} className="transition-colors hover:bg-muted/60">
+              <td className="px-5 py-4 font-mono text-xs"><Link className="text-link hover:underline" href={runHref(run.id)}>{run.id}</Link></td>
               <td className="px-5 py-4">{run.pipeline ? <>{run.pipeline.slug} <span className="font-mono text-xs text-muted-foreground">v{run.pipeline.version}</span></> : 'Not available'}</td>
               <td className="px-5 py-4">{run.governance ? <StatusBadge status={run.governance.decision} /> : 'Not available'}</td>
               <td className="px-5 py-4">{run.governance?.provider ?? 'Not available'}</td>

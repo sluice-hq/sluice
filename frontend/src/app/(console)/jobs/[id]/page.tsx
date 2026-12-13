@@ -38,7 +38,7 @@ function DownloadOutputButton({ output }: { output: Asset }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return <div className="rounded-lg border border-border/70 bg-background/20 p-3">
-    <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+    <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
     <dd className="mt-1 break-words text-sm font-semibold">{value}</dd>
   </div>;
 }
@@ -78,9 +78,9 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
     <Link href={backHref}><Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground"><ArrowLeft className="mr-2 size-4" />{backLabel}</Button></Link>
 
     {isLoading ? <div className="h-64 animate-pulse rounded-xl border border-border bg-card" /> : run ? <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-[0_18px_40px_rgb(0_0_0_/_0.16)] sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Activity className="size-6 text-primary" />Run details</h2>
+          <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Activity className="size-6 text-link" />Run details</h2>
           <p className="mt-2 font-mono text-sm text-muted-foreground">{run.id}</p>
           <p className="mt-2 text-sm text-muted-foreground">Pipeline <span className="font-medium text-foreground">{formatFact(run.pipeline?.slug)}</span> · exact version <span className="font-mono text-foreground">v{run.pipeline?.version ?? 'Not available'}</span></p>
         </div>
@@ -100,8 +100,8 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="run-input-heading">
-          <div className="flex items-center gap-2"><FileVideo className="size-5 text-primary" /><h3 id="run-input-heading" className="font-semibold">Input asset</h3></div>
-          {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="mt-4 inline-block font-mono text-sm text-primary hover:underline">View {run.inputAssetId}</Link> : <p className="mt-4 text-sm text-muted-foreground">Not available</p>}
+          <div className="flex items-center gap-2"><FileVideo className="size-5 text-link" /><h3 id="run-input-heading" className="font-semibold">Input asset</h3></div>
+          {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="mt-4 inline-block font-mono text-sm text-link hover:underline">View {run.inputAssetId}</Link> : <p className="mt-4 text-sm text-muted-foreground">Not available</p>}
         </section>
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="run-error-heading">
           <h3 id="run-error-heading" className="font-semibold">Run error</h3>
@@ -126,7 +126,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
               <Stat label="Output" value={formatBytes(step.outputBytes)} />
             </dl>
             <div className="mt-3 text-sm"><span className="font-medium">Safe error</span><ErrorFact error={step.error} /></div>
-            {step.outputAssetId ? <Link href={`/assets/${step.outputAssetId}`} className="mt-3 inline-block text-sm text-primary hover:underline">View step output asset</Link> : null}
+            {step.outputAssetId ? <Link href={`/assets/${step.outputAssetId}`} className="mt-3 inline-block text-sm text-link hover:underline">View step output asset</Link> : null}
           </li>)}
         </ol> : <p className="mt-3 text-sm text-muted-foreground">Not available</p>}
       </section>
@@ -136,7 +136,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
           <h3 id="outputs-heading" className="font-semibold">Outputs and compression</h3>
           {run.outputs.length ? <div className="mt-4 space-y-3">
             {run.outputs.map((output) => <div key={output.id} className="rounded-lg border border-border/70 p-4">
-              <Link href={`/assets/${output.id}`} className="font-medium hover:text-primary hover:underline">View {output.filename}</Link>
+              <Link href={`/assets/${output.id}`} className="font-medium hover:text-link hover:underline">View {output.filename}</Link>
               <p className="mt-1 text-sm text-muted-foreground">{formatFact(output.contentType)} · {formatBytes(output.size)}</p>
               <div className="mt-3"><DownloadOutputButton output={output} /></div>
             </div>)}
@@ -144,7 +144,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
         </section>
 
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="attempts-heading">
-          <div className="flex items-center gap-2"><RotateCcw className="size-5 text-primary" /><h3 id="attempts-heading" className="font-semibold">Retry attempts</h3></div>
+          <div className="flex items-center gap-2"><RotateCcw className="size-5 text-link" /><h3 id="attempts-heading" className="font-semibold">Retry attempts</h3></div>
           {run.attempts.length ? <ol className="mt-4 space-y-3">
             {run.attempts.map((attempt) => <li key={attempt.attempt} className="rounded-lg border border-border/70 p-3 text-sm">
               <div className="flex items-center justify-between gap-3"><span className="font-medium">Attempt {attempt.attempt}</span><StatusBadge status={attempt.status} /></div>
@@ -165,7 +165,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="governance-heading">
-        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" /><h3 id="governance-heading" className="font-semibold">Governance</h3></div>
+        <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-link" /><h3 id="governance-heading" className="font-semibold">Governance</h3></div>
         {run.governance ? <dl className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Stat label="Decision" value={formatFact(run.governance.decision)} />
           <Stat label="Policy version" value={formatFact(run.governance.policyVersion)} />

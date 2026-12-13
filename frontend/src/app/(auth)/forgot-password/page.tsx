@@ -37,13 +37,13 @@ export default function ForgotPasswordPage() {
     } finally { setBusy(false); }
   }
 
-  return <AuthShell eyebrow="ACCOUNT RECOVERY" title="Reset your password" subtitle="Enter your email and we will send a single-use reset link if an account is eligible.">
+  return <AuthShell eyebrow="Account recovery" title="Reset your password" subtitle="Enter your email and we will send a single-use reset link if an account is eligible.">
     <form noValidate onSubmit={submit} className="mt-9 space-y-5">
-      {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-block-line bg-block-subtle px-3 py-2.5 text-sm text-destructive">{error}</div>}
       {message && <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm">{message}</div>}
       <div className="space-y-2"><label htmlFor="email" className="text-sm font-medium">Email address</label><Input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="h-11" /><p className="text-xs text-muted-foreground">For privacy, the response is the same whether or not an account exists.</p></div>
       <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={busy} aria-busy={busy}>{busy ? 'Sending reset link…' : 'Send reset link'}</Button>
-      <p className="text-center text-sm text-muted-foreground">Remembered it? <Link className="text-primary underline-offset-4 hover:underline" href="/login">Back to sign in</Link></p>
+      <p className="text-center text-sm text-muted-foreground">Remembered it? <Link className="text-link underline underline-offset-4" href="/login">Back to sign in</Link></p>
     </form>
   </AuthShell>;
 }

@@ -322,25 +322,25 @@ export default function UploadPage() {
           <section className="space-y-2" aria-labelledby="pipeline-heading">
             <h3 id="pipeline-heading" className="font-semibold">1. Select the pipeline</h3>
             <PublishedPipelineCombobox pipelines={pipelines} selected={pipeline} disabled={isBusy || pipelinesLoading} loading={pipelinesLoading} onSelect={(nextPipeline) => { setPipelineSelection({ projectId, pipeline: nextPipeline }); setFile(null); clearAttempt(); }} />
-            {pipelinesError && <p className="text-sm text-status-error" role="alert">Could not load published pipelines. Check the API connection, then refresh.</p>}
+            {pipelinesError && <p className="text-sm text-block" role="alert">Could not load published pipelines. Check the API connection, then refresh.</p>}
             {!pipelinesLoading && !pipelinesError && pipelines.length === 0 && <p className="text-sm text-muted-foreground">This project has no published pipelines yet.</p>}
             {pipeline && <div className="rounded-lg border border-border bg-background/60 p-3 text-sm" role="note">
               <p><span className="font-medium">Accepted types:</span> {acceptedTypes.join(', ') || 'None enabled by the server'}</p>
               <p className="mt-1"><span className="font-medium">Maximum file size:</span> {maxBytes > 0 ? formatBytes(maxBytes) : 'Unavailable'}</p>
-              {!pipeline.contractUsable && <p className="mt-2 text-status-error" role="alert">{pipeline.contractIssue}</p>}
+              {!pipeline.contractUsable && <p className="mt-2 text-block" role="alert">{pipeline.contractIssue}</p>}
               {pipeline.inputContract.maxPixels > 0 && <p className="mt-1 text-muted-foreground">Images are also verified server-side up to {pipeline.inputContract.maxPixels.toLocaleString()} pixels.</p>}
             </div>}
           </section>
 
           <section className="space-y-3" aria-labelledby="file-heading">
             <h3 id="file-heading" className="font-semibold">2. Choose a compatible file</h3>
-            {!file ? <div className={cn('rounded-lg border-2 border-dashed border-border p-10 text-center transition-colors', pipeline && acceptedTypes.length ? 'cursor-pointer hover:bg-white/[0.02]' : 'cursor-not-allowed opacity-60')} onDragOver={(event) => event.preventDefault()} onDrop={onDrop} onClick={() => pipeline && acceptedTypes.length && document.getElementById('file-upload')?.click()}>
-              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10"><Upload className="size-7 text-primary" /></div>
+            {!file ? <div className={cn('rounded-lg border-2 border-dashed border-border p-10 text-center transition-colors', pipeline && acceptedTypes.length ? 'cursor-pointer hover:bg-muted/60' : 'cursor-not-allowed opacity-60')} onDragOver={(event) => event.preventDefault()} onDrop={onDrop} onClick={() => pipeline && acceptedTypes.length && document.getElementById('file-upload')?.click()}>
+              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-primary/10"><Upload className="size-7 text-link" /></div>
               <p className="font-medium">{pipeline ? 'Click or drag a file here' : 'Select a pipeline to enable file selection'}</p>
               {pipeline && <p className="mt-1 text-sm text-muted-foreground">{acceptedTypes.join(', ')} · up to {formatBytes(maxBytes)}</p>}
               <input type="file" id="file-upload" className="sr-only" accept={acceptedTypes.join(',')} disabled={!pipeline || !acceptedTypes.length || isBusy} onChange={(event) => { const candidate = event.target.files?.[0]; if (candidate) chooseFile(candidate); event.target.value = ''; }} />
             </div> : <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 p-4">
-              <div className="flex items-center gap-4"><div className="rounded bg-primary/20 p-2"><FileVideo className="size-6 text-primary" /></div><div><p className="font-medium">{file.name}</p><p className="text-sm text-muted-foreground">{file.type} · {formatBytes(file.size)}</p></div></div>
+              <div className="flex items-center gap-4"><div className="rounded bg-primary/20 p-2"><FileVideo className="size-6 text-link" /></div><div><p className="font-medium">{file.name}</p><p className="text-sm text-muted-foreground">{file.type} · {formatBytes(file.size)}</p></div></div>
               {!isBusy && <Button variant="ghost" size="icon" aria-label="Remove selected file" onClick={() => { setFile(null); clearAttempt(); }}><X className="size-5" /></Button>}
             </div>}
           </section>
@@ -351,12 +351,12 @@ export default function UploadPage() {
               const complete = index < activeIndex || phase === 'COMPLETED';
               const active = item.id === phase || (phase === 'ERROR' && item.id === failedPhase);
               return <li key={item.id} aria-current={active ? 'step' : undefined} className={cn('flex items-center gap-2 rounded-md border p-3 text-xs', active ? 'border-primary text-foreground' : 'border-border text-muted-foreground')}>
-                {complete ? <Check className="size-4 text-status-success" /> : active && isBusy ? <Loader2 className="size-4 animate-spin text-primary" /> : <span className="flex size-4 items-center justify-center rounded-full border text-[10px]">{index + 1}</span>}{item.label}
+                {complete ? <Check className="size-4 text-status-success" /> : active && isBusy ? <Loader2 className="size-4 animate-spin text-link" /> : <span className="flex size-4 items-center justify-center rounded-full border text-[10px]">{index + 1}</span>}{item.label}
               </li>;
             })}
           </ol>}
 
-          {error && <div className="flex items-start gap-3 rounded-md border border-status-error/30 bg-status-error/10 p-4 text-sm text-status-error" role="alert"><XCircle className="mt-0.5 size-5 shrink-0" /><div><h4 className="font-semibold">Test could not continue</h4><p>{error}</p>{phase === 'ERROR' && <p className="mt-1 text-foreground">Completed phases are retained; retry resumes at the failed phase with the same idempotency key.</p>}</div></div>}
+          {error && <div className="flex items-start gap-3 rounded-md border border-block-line bg-block-subtle p-4 text-sm text-block" role="alert"><XCircle className="mt-0.5 size-5 shrink-0" /><div><h4 className="font-semibold">Test could not continue</h4><p>{error}</p>{phase === 'ERROR' && <p className="mt-1 text-foreground">Completed phases are retained; retry resumes at the failed phase with the same idempotency key.</p>}</div></div>}
 
           <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
             {phase === 'ERROR' && <Button variant="outline" onClick={() => { attempt.current = { assetId: null, uploadUrl: null, requestKey: '', completionKey: '', runKey: '' }; setFailedPhase(null); setError(null); setPhase('IDLE'); }}>Start over</Button>}

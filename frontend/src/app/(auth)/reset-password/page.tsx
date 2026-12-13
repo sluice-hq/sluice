@@ -7,7 +7,7 @@ import { AuthShell, PasswordInput } from '@/components/auth/AuthShell';
 import { Button } from '@/components/ui/button';
 
 export default function ResetPasswordPage() {
-  return <Suspense fallback={<AuthShell eyebrow="CHOOSE A NEW PASSWORD" title="Reset your password" subtitle="Loading reset details…"><p role="status" className="mt-9 text-sm text-muted-foreground">Loading…</p></AuthShell>}><ResetPasswordForm /></Suspense>;
+  return <Suspense fallback={<AuthShell eyebrow="Choose a new password" title="Reset your password" subtitle="Loading reset details…"><p role="status" className="mt-9 text-sm text-muted-foreground">Loading…</p></AuthShell>}><ResetPasswordForm /></Suspense>;
 }
 
 function ResetPasswordForm() {
@@ -40,14 +40,14 @@ function ResetPasswordForm() {
     } finally { setBusy(false); }
   }
 
-  return <AuthShell eyebrow="CHOOSE A NEW PASSWORD" title="Reset your password" subtitle="This reset link can be used once and expires automatically for your protection.">
+  return <AuthShell eyebrow="Choose a new password" title="Reset your password" subtitle="This reset link can be used once and expires automatically for your protection.">
     <form noValidate onSubmit={submit} className="mt-9 space-y-5">
-      {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-block-line bg-block-subtle px-3 py-2.5 text-sm text-destructive">{error}</div>}
       {message && <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm">{message}</div>}
       <div className="space-y-2"><label htmlFor="password" className="text-sm font-medium">New password</label><PasswordInput id="password" autoComplete="new-password" minLength={12} maxLength={128} invalid={Boolean(error)} describedBy="password-help" onChange={() => setError('')} /><p id="password-help" className="text-xs text-muted-foreground">Use 12 to 128 characters.</p></div>
       <div className="space-y-2"><label htmlFor="passwordConfirmation" className="text-sm font-medium">Confirm new password</label><PasswordInput id="passwordConfirmation" name="passwordConfirmation" autoComplete="new-password" minLength={12} maxLength={128} invalid={Boolean(error)} describedBy="password-confirmation-help" onChange={() => setError('')} /><p id="password-confirmation-help" className="text-xs text-muted-foreground">Enter the same new password again.</p></div>
       <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={!token || busy || Boolean(message)} aria-busy={busy}>{busy ? 'Resetting password…' : 'Reset password'}</Button>
-      <p className="text-center text-sm text-muted-foreground">{message ? <Link className="text-primary underline-offset-4 hover:underline" href="/login">Continue to sign in</Link> : <Link className="text-primary underline-offset-4 hover:underline" href="/forgot-password">Request a new reset link</Link>}</p>
+      <p className="text-center text-sm text-muted-foreground">{message ? <Link className="text-link underline underline-offset-4" href="/login">Continue to sign in</Link> : <Link className="text-link underline underline-offset-4" href="/forgot-password">Request a new reset link</Link>}</p>
     </form>
   </AuthShell>;
 }

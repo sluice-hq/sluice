@@ -211,7 +211,7 @@ export default function QuickStartPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-12">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Developer integration</p>
+        <p className="text-xs font-semibold text-link">Developer integration</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">API Quick Start</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">Upload directly to storage, finalize the asset, register a webhook, run a published pipeline, observe completion, download output, and verify the signed callback.</p>
       </header>
@@ -220,24 +220,24 @@ export default function QuickStartPage() {
         <div>
           <h2 id="context-title" className="font-semibold">Selected project</h2>
           <p className="mt-1 text-sm text-muted-foreground">{project?.name ?? 'Loading...'}</p>
-          <code className="mt-2 block break-all text-xs text-primary">{projectId ?? 'Loading...'}</code>
+          <code className="mt-2 block break-all text-xs text-link">{projectId ?? 'Loading...'}</code>
         </div>
         <div>
           <h2 className="font-semibold">Published pipeline</h2>
           <p className="mt-1 text-sm text-muted-foreground">{pipelinesQuery.data?.[0]?.name ?? (pipelinesQuery.isLoading ? 'Loading...' : 'None published')}</p>
-          <code className="mt-2 block break-all text-xs text-primary">{pipeline}</code>
+          <code className="mt-2 block break-all text-xs text-link">{pipeline}</code>
         </div>
         <div>
           <h2 className="font-semibold">Public API base URL</h2>
-          <code className="mt-1 block break-all text-sm text-primary">{apiBaseUrl}</code>
-          <a href="/api/backend/openapi.json" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <code className="mt-1 block break-all text-sm text-link">{apiBaseUrl}</code>
+          <a href="/api/backend/openapi.json" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-link hover:underline">
             Open generated OpenAPI endpoint <ExternalLink className="size-3.5" />
           </a>
           <p className="mt-1 text-xs text-muted-foreground">Opened through your authenticated dashboard session; backend credentials stay server-side.</p>
         </div>
       </section>
-      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">Quick Start context could not be loaded. Refresh before copying an example.</div>}
-      {!pipelinesQuery.isLoading && pipeline.startsWith('<') && <div role="note" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm"><Link href="/pipelines" className="font-semibold text-amber-300 hover:underline">Publish a pipeline</Link> to replace the pipeline placeholder automatically.</div>}
+      {(sessionQuery.isError || pipelinesQuery.isError) && <div role="alert" className="rounded-xl border border-block-line bg-block-subtle p-4 text-sm text-destructive">Quick Start context could not be loaded. Refresh before copying an example.</div>}
+      {!pipelinesQuery.isLoading && pipeline.startsWith('<') && <div role="note" className="rounded-xl border border-review-line bg-review-subtle p-4 text-sm"><Link href="/pipelines" className="font-semibold text-review hover:underline">Publish a pipeline</Link> to replace the pipeline placeholder automatically.</div>}
       <section aria-labelledby="example-title" className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -270,14 +270,14 @@ export default function QuickStartPage() {
           role="tabpanel"
           aria-labelledby={`example-tab-${language}`}
           tabIndex={0}
-          className="max-h-[42rem] overflow-auto bg-[#07101f] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="max-h-[42rem] overflow-auto bg-stage p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <pre className="min-w-max whitespace-pre text-xs leading-6 text-slate-200"><code>{code[language]}</code></pre>
+          <pre className="min-w-max whitespace-pre text-xs leading-6 text-foreground"><code>{code[language]}</code></pre>
         </div>
         {copyStatus && (
           <div role="status" aria-live="polite" data-copy-status={copyStatus.kind} className="flex items-center gap-2 border-t border-border px-4 py-3 text-sm text-muted-foreground">
             {copyStatus.kind === 'success'
-              ? <Check className="size-4 text-emerald-400" aria-hidden="true" />
+              ? <Check className="size-4 text-allow" aria-hidden="true" />
               : <CircleAlert className="size-4 text-destructive" aria-hidden="true" />}
             {copyStatus.message}
           </div>

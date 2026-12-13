@@ -16,6 +16,7 @@ import {
   Settings,
   Shield,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { csrfFetch } from '@/lib/csrf';
 import { cn } from '@/lib/utils';
@@ -23,17 +24,24 @@ import { SluiceBrand } from '@/components/brand/SluiceBrand';
 import { ActionStatus } from '@/components/ui/action-status';
 import { AppShellSkeleton } from '@/components/layout/AppShellSkeleton';
 import { navigateWithReload } from '@/lib/navigation';
+import { consolePages } from '@/lib/console-pages';
+import { ThemeSwitch } from '@/components/layout/ThemeSwitch';
+import { CommandHost } from '@/components/command/CommandHost';
 
-const navigation = [
-  { name: 'Overview', href: '/app', icon: LayoutDashboard },
-  { name: 'Assets', href: '/assets', icon: FileVideo },
-  { name: 'Runs', href: '/jobs', icon: Activity },
-  { name: 'Pipelines', href: '/pipelines', icon: Play },
-  { name: 'Processor Market', href: '/processors', icon: Boxes },
-  { name: 'Governance', href: '/governance', icon: Shield },
-  { name: 'API Quick Start', href: '/quick-start', icon: BookOpen },
-  { name: 'Settings', href: '/settings', icon: Settings },
-];
+const navigationIcons: Record<string, LucideIcon> = {
+  '/app': LayoutDashboard,
+  '/assets': FileVideo,
+  '/jobs': Activity,
+  '/pipelines': Play,
+  '/processors': Boxes,
+  '/governance': Shield,
+  '/quick-start': BookOpen,
+  '/settings': Settings,
+};
+
+const navigation = consolePages
+  .filter((page) => page.navigation)
+  .map((page) => ({ name: page.name, href: page.href, icon: navigationIcons[page.href] }));
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -125,10 +133,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         key={item.name}
         href={item.href}
         onClick={() => setMobileMenuOpen(false)}
+        aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
+          'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
           isActive
-            ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_24px_rgb(35_149_255_/_0.22)]'
+            ? 'bg-sidebar-primary text-sidebar-primary-foreground ring-1 ring-sidebar-border'
             : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
         )}
       >
@@ -151,7 +160,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           href="/app"
           size="large"
           priority
-          className="h-20 w-full rounded-none border-b border-sidebar-border pl-11 pr-5 focus-visible:ring-inset focus-visible:ring-sidebar-ring focus-visible:ring-offset-0"
+          className="h-20 w-full rounded-none border-b border-sidebar-border pl-11 pr-5 focus-visible:-outline-offset-2"
         />
         <nav aria-label="Main navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-5">
           {navigationItems}
@@ -160,13 +169,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-h-screen md:pl-60">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/80 bg-background/90 px-4 backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background px-4 md:px-8">
           <SluiceBrand href="/app" size="small" priority className="md:hidden" />
           <div className="hidden flex-1 md:block" />
           <div className="flex items-center gap-2">
+            <CommandHost />
+            <ThemeSwitch className="hidden md:inline-flex" />
             <Link
               href="/pipelines"
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-[0_8px_22px_rgb(35_149_255_/_0.26)] transition-colors hover:bg-primary/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-3.5"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover sm:px-4"
             >
               <Play className="size-4" aria-hidden="true" />
               <span className="sm:hidden">Build</span>
@@ -174,7 +185,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
             <button
               type="button"
-              className="inline-grid size-10 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              className="inline-grid size-10 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted md:hidden"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((open) => !open)}
@@ -187,6 +198,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {mobileMenuOpen && (
           <div className="fixed inset-x-0 top-16 z-20 border-b border-border bg-sidebar px-4 pb-4 pt-3 shadow-2xl md:hidden">
             <nav aria-label="Mobile navigation" className="space-y-1">{navigationItems}</nav>
+            <ThemeSwitch className="mt-4" />
             <SessionPanel session={session} selectedProject={selectedProject} onProjectChange={selectProject} onLogout={logout} compact pending={sessionAction} error={sessionError} message={sessionMessage} />
           </div>
         )}
@@ -224,12 +236,12 @@ function SessionPanel({
         value={session.selectedProjectId || ''}
         onChange={(event) => onProjectChange(event.target.value)} disabled={pending !== null && pending !== undefined}
         aria-busy={pending === 'project'}
-        className="w-full rounded-lg border border-sidebar-border bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none transition-colors focus:border-sidebar-ring focus:ring-2 focus:ring-sidebar-ring/30"
+        className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors"
       >
         {session.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </select>
       <div className="mt-3 flex items-center gap-3">
-        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-foreground">
           {session.user.email.slice(0, 2).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
@@ -240,7 +252,7 @@ function SessionPanel({
           type="button"
           onClick={onLogout} disabled={pending !== null && pending !== undefined}
           title="Sign out"
-          className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
           <LogOut className="size-4" aria-hidden="true" />
           <span className="sr-only">{pending === 'logout' ? 'Signing out…' : 'Sign out'}</span>

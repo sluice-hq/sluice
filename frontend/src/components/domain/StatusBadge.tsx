@@ -7,40 +7,38 @@ interface StatusBadgeProps {
   className?: string;
 }
 
-export function StatusBadge({ status, className }: StatusBadgeProps) {
-  const getBadgeConfig = (status: string): { color: string; icon: LucideIcon } => {
-    switch (status) {
-      case 'PENDING':
-        return { color: 'bg-amber-500/10 text-amber-500 border-amber-500/20 shadow-[inset_0_0_8px_rgba(245,158,11,0.1)]', icon: Clock };
-      case 'PROCESSING':
-      case 'RUNNING':
-        return { color: 'bg-blue-500/10 text-blue-400 border-blue-500/20 shadow-[inset_0_0_8px_rgba(59,130,246,0.1)]', icon: Loader2 };
-      case 'QUEUED':
-      case 'RETRY_WAIT':
-        return { color: 'bg-amber-500/10 text-amber-400 border-amber-500/20', icon: Clock };
-      case 'REVIEW_REQUIRED':
-        return { color: 'bg-orange-500/10 text-orange-400 border-orange-500/20', icon: AlertTriangle };
-      case 'ALLOW':
-        return { color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: CheckCircle2 };
-      case 'REVIEW':
-        return { color: 'bg-amber-500/10 text-amber-400 border-amber-500/20', icon: AlertTriangle };
-      case 'BLOCK':
-        return { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: ShieldX };
-      case 'COMPLETED':
-        return { color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-[inset_0_0_8px_rgba(16,185,129,0.1)]', icon: CheckCircle2 };
-      case 'FAILED':
-        return { color: 'bg-red-500/10 text-red-400 border-red-500/20 shadow-[inset_0_0_8px_rgba(239,68,68,0.1)]', icon: XCircle };
-      default:
-        return { color: 'bg-gray-500/10 text-gray-400 border-gray-500/20', icon: Clock };
-    }
-  };
+type BadgeVariant = 'allow' | 'review' | 'block' | 'outline';
 
-  const { color, icon: Icon } = getBadgeConfig(status);
+// Colour is for decisions only. Run and upload states (pending, running, completed, failed) stay neutral and are
+// told apart by icon and word; only decision values and review-needed carry allow, review or block colour.
+const configs: Record<string, { variant: BadgeVariant; icon: LucideIcon; label?: string }> = {
+  PENDING: { variant: 'outline', icon: Clock },
+  PROCESSING: { variant: 'outline', icon: Loader2 },
+  RUNNING: { variant: 'outline', icon: Loader2 },
+  QUEUED: { variant: 'outline', icon: Clock },
+  RETRY_WAIT: { variant: 'outline', icon: Clock, label: 'Waiting to retry' },
+  REVIEW_REQUIRED: { variant: 'review', icon: AlertTriangle, label: 'Review needed' },
+  ALLOW: { variant: 'allow', icon: CheckCircle2, label: 'Allowed' },
+  REVIEW: { variant: 'review', icon: AlertTriangle, label: 'In review' },
+  BLOCK: { variant: 'block', icon: ShieldX, label: 'Blocked' },
+  COMPLETED: { variant: 'outline', icon: CheckCircle2 },
+  FAILED: { variant: 'outline', icon: XCircle },
+};
+
+// "RETRY_WAIT" -> "Retry wait". Sentence case everywhere; the raw value stays in the accessible name.
+function sentenceCase(status: string): string {
+  const text = status.replace(/_/g, ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function StatusBadge({ status, className }: StatusBadgeProps) {
+  const config = configs[status] ?? { variant: 'outline' as const, icon: Clock };
+  const Icon = config.icon;
 
   return (
-    <Badge variant="outline" aria-label={status} title={status} className={cn('gap-1.5 px-2.5 py-0.5 font-medium tracking-wide backdrop-blur-md rounded-md', color, className)}>
-      <Icon aria-hidden="true" className={cn('h-3.5 w-3.5', (status === 'RUNNING' || status === 'PROCESSING') && 'animate-spin')} />
-      {status}
+    <Badge variant={config.variant} aria-label={status} title={status} className={cn('h-6 gap-1.5 px-2', className)}>
+      <Icon aria-hidden="true" className={cn('size-3.5', (status === 'RUNNING' || status === 'PROCESSING') && 'animate-spin')} />
+      {config.label ?? sentenceCase(status)}
     </Badge>
   );
 }
