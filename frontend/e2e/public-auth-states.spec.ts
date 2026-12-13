@@ -20,7 +20,7 @@ test.describe('landing page', () => {
   test('presents the product and links to sign in and sign up', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Image moderation for apps with uploads.');
-    for (const heading of ['Ban lists', 'Compliance', 'One container', 'Upload, then run.']) {
+    for (const heading of ['Policies', 'Decisions', 'Webhooks', 'Upload, then run.']) {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     }
     await expect(page.getByRole('list', { name: 'Example decision path' })).toBeVisible();

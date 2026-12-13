@@ -6,9 +6,9 @@ import { buttonVariants } from '@/components/ui/button-variants';
 
 // A server component with no client children: the page ships the framework runtime and nothing else.
 const facts = [
-  { title: 'Ban lists', detail: 'Blocked images stay blocked, edited copies too.' },
-  { title: 'Compliance', detail: 'Reasons, appeals, 48-hour takedowns, DSA export.' },
-  { title: 'One container', detail: 'Sluice and PostgreSQL in about 512 MB.' },
+  { title: 'Policies', detail: 'Versioned steps, published under an alias such as stable.' },
+  { title: 'Decisions', detail: 'Every allow, review and block is recorded and searchable.' },
+  { title: 'Webhooks', detail: 'A signed callback when a run ends.' },
 ] as const;
 
 export default function LandingPage() {
@@ -49,12 +49,20 @@ export default function LandingPage() {
 
         <section className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-16 sm:px-8 sm:py-20 md:grid-cols-2 md:gap-10">
           <h2 className="text-3xl font-extrabold tracking-tight">Upload, then run.</h2>
-          <pre tabIndex={0} className="overflow-x-auto rounded-container bg-[#1e1f21] px-6 py-5 text-sm leading-7 text-[#ececea]">
-{`POST /uploads
-POST /runs  { "pipeline": "listing-photos" }
+          <pre tabIndex={0} className="overflow-x-auto rounded-container border border-border-strong bg-[#1e1f21] px-6 py-5 text-sm leading-7 text-[#ececea]">
+{`POST /api/v1/uploads
+POST /api/v1/uploads/{assetId}/complete
+POST /api/v1/runs
+{ "pipeline": "listing-photos", "alias": "stable",
+  "inputAssetId": "{assetId}" }
 
 { "status": "COMPLETED",
-  "governance": { "decision": "`}<span className="text-[#ef6b7e]">BLOCK</span>{`" } }`}
+  "governance": {
+    "decision": "`}<span className="text-[#ef6b7e]">BLOCK</span>{`",
+    "provider": "azure-content-safety",
+    "categoryScores": { "Sexual": 4, "Hate": 0,
+      "SelfHarm": 0, "Violence": 0 },
+    "reasonCodes": ["sexual_severity_4"] } }`}
           </pre>
         </section>
       </main>
