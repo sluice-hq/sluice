@@ -2,14 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import VerifyEmailPage from './page';
 
-const replace = vi.fn();
-const refresh = vi.fn();
+const navigateWithReload = vi.fn();
 let search = '';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, refresh }),
   useSearchParams: () => new URLSearchParams(search),
 }));
+
+vi.mock('@/lib/navigation', () => ({ navigateWithReload: (url: string) => navigateWithReload(url) }));
 
 const fetchMock = vi.fn();
 
@@ -75,11 +75,10 @@ describe('verify-email page, signed in', () => {
     signedInAs('me@example.com');
     render(<VerifyEmailPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(navigateWithReload).toHaveBeenCalledWith('/login'));
     const logout = fetchMock.mock.calls.find(([url]) => url === '/api/session/logout');
     expect(logout?.[1].method).toBe('POST');
     expect((logout?.[1].headers as Headers).get('X-Sluice-CSRF')).toBe('csrf-token');
-    expect(refresh).toHaveBeenCalled();
   });
 
   it('says so when sign out fails, and stays on the page', async () => {
@@ -90,6 +89,6 @@ describe('verify-email page, signed in', () => {
     render(<VerifyEmailPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('Could not sign out. Please try again.')).toBeTruthy();
-    expect(replace).not.toHaveBeenCalled();
+    expect(navigateWithReload).not.toHaveBeenCalled();
   });
 });

@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { FormEvent, Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { csrfFetch, hasSessionHint } from '@/lib/csrf';
+import { navigateWithReload } from '@/lib/navigation';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,7 +17,6 @@ export default function VerifyEmailPage() {
 
 function VerifyEmailForm() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const signupEmail = searchParams.get('email') ?? '';
   // What the user typed, or null until they type: then the sign-up address, then the signed-in account's.
   const [typedEmail, setTypedEmail] = useState<string | null>(null);
@@ -44,7 +44,7 @@ function VerifyEmailForm() {
     try {
       const response = await csrfFetch('/api/session/logout', { method: 'POST' });
       if (!response.ok) throw new Error();
-      router.replace('/login'); router.refresh();
+      navigateWithReload('/login');
     } catch {
       setError('Could not sign out. Please try again.');
       setSigningOut(false);

@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { SluiceBrand } from '@/components/brand/SluiceBrand';
 import { ActionStatus } from '@/components/ui/action-status';
 import { AppShellSkeleton } from '@/components/layout/AppShellSkeleton';
+import { navigateWithReload } from '@/lib/navigation';
 
 const navigation = [
   { name: 'Overview', href: '/app', icon: LayoutDashboard },
@@ -109,7 +110,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const response = await csrfFetch('/api/session/logout', { method: 'POST' });
       if (!response.ok) throw new Error('Could not sign out. Please try again.');
       queryClient.removeQueries({ queryKey: ['session'] });
-      router.replace('/login'); router.refresh();
+      navigateWithReload('/login');
     } catch (cause) {
       setSessionMessage('');
       setSessionError(cause instanceof Error ? cause.message : 'Could not sign out.');
