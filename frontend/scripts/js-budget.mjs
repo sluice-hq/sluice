@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Measures the compressed JavaScript and CSS each prerendered page loads, after `next build`.
 //
-// For every `.next/server/app/**/*.html` file it collects the `/_next/static/**.js` files named by
+// Static pages: for every `.next/server/app/**/*.html` file it collects the `/_next/static/**.js` files named by
 // <script src> tags and the stylesheets named by <link rel="stylesheet">, sums their gzip sizes, prints a
 // table and writes `.next/js-budget.json`.
+//
+// Dynamic pages (no HTML): the root main files from build-manifest.json plus the entry files in the page's
+// `page_client-reference-manifest.js`. Each row's `source` says which was used. `methodCheck` in the JSON compares
+// both sources on static pages that have both.
 //
 // Budgets come from an optional `js-budget.config.json` next to package.json:
 //   { "public": 90, "console": 160,               // KB of gzipped JS per page
@@ -16,6 +20,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { gzipSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,7 +69,8 @@ function gzipKb(assetUrl) {
   return sizeCache.get(clean);
 }
 
-function measure(file) {
+// Source 1 (html): the files a prerendered page's HTML references.
+function filesFromHtml(file) {
   const html = readFileSync(file, 'utf8');
   const js = new Set();
   const legacy = new Set();
@@ -81,19 +87,80 @@ function measure(file) {
     const href = attribute(tag, 'href');
     if (href && /\bstylesheet\b/i.test(attribute(tag, 'rel') ?? '')) css.add(href.split(/[?#]/)[0]);
   }
+  return { js, legacy, css };
+}
+
+// Source 2 (manifest): for dynamic pages with no HTML. The browser loads the root main files and polyfills from
+// build-manifest.json plus the entry files of the page and its layouts/boundaries from the page's
+// page_client-reference-manifest.js. The `not-found` and `global-error` entries are only fetched on a 404 or a crash.
+const buildManifest = JSON.parse(readFileSync(join(nextDir, 'build-manifest.json'), 'utf8'));
+const staticUrl = (path) => '/_next/' + path.replace(/^\/?(_next\/)?/, '');
+const rootJs = (buildManifest.rootMainFiles ?? []).map(staticUrl);
+const polyfills = (buildManifest.polyfillFiles ?? []).map(staticUrl);
+const isFallbackEntry = (key) => /(^|\/)(not-found|global-error)(\/|$)/.test(key.replace(/^\[project\]\//, ''));
+
+function filesFromManifest(pageKey) {
+  const file = join(appDir, `${pageKey.replace(/^\//, '')}_client-reference-manifest.js`);
+  if (!existsSync(file)) return null;
+  const sandbox = { __RSC_MANIFEST: {} };
+  runInNewContext(readFileSync(file, 'utf8'), sandbox, { filename: file });
+  const manifest = sandbox.__RSC_MANIFEST[pageKey];
+  if (!manifest) return null;
+  const js = new Set([...rootJs, ...polyfills]);
+  const css = new Set();
+  for (const [key, files] of Object.entries(manifest.entryJSFiles ?? {})) {
+    if (!isFallbackEntry(key)) for (const path of files) js.add(staticUrl(path));
+  }
+  for (const [key, files] of Object.entries(manifest.entryCSSFiles ?? {})) {
+    if (!isFallbackEntry(key)) for (const entry of files) css.add(staticUrl(typeof entry === 'string' ? entry : entry.path));
+  }
+  return { js, legacy: new Set(polyfills), css };
+}
+
+function measure({ js, legacy, css }) {
   const total = (files) => [...files].reduce((sum, url) => sum + (gzipKb(url) ?? 0), 0);
   const missing = [...js, ...css].filter((url) => url.startsWith('/_next/static/') && gzipKb(url) === null);
   return { jsBytes: total(js), legacyBytes: total(legacy), cssBytes: total(css), jsFiles: js.size, cssFiles: css.size, missing };
 }
 
-const pages = [...htmlFiles(appDir)].map((file) => {
-  const route = routeOf(file);
+// Every App Router page: from app-path-routes-manifest.json, minus route handlers, /_not-found and /_global-error.
+const routeManifest = JSON.parse(readFileSync(join(nextDir, 'app-path-routes-manifest.json'), 'utf8'));
+const htmlByRoute = new Map([...htmlFiles(appDir)].map((file) => [routeOf(file), file]));
+const pageEntries = Object.entries(routeManifest)
+  .filter(([key, route]) => key.endsWith('/page') && !['/_not-found', '/_global-error'].includes(route))
+  .map(([key, route]) => ({ key, route }));
+for (const route of htmlByRoute.keys()) {
+  if (!pageEntries.some((entry) => entry.route === route) && !['/_not-found', '/_global-error'].includes(route)) pageEntries.push({ key: null, route });
+}
+
+const validation = [];
+const pages = pageEntries.map(({ key, route }) => {
   const group = groupOf(route);
   const budgetKb = budgetOf(route, group);
-  const sizes = measure(file);
+  const htmlFile = htmlByRoute.get(route);
+  const fromManifest = key ? filesFromManifest(key) : null;
+  let files;
+  let source;
+  if (htmlFile) {
+    files = filesFromHtml(htmlFile);
+    source = 'html';
+    if (fromManifest) {
+      const diff = (a, b) => [...a].filter((url) => !b.has(url));
+      validation.push({
+        route, htmlOnly: diff(files.js, fromManifest.js), manifestOnly: diff(fromManifest.js, files.js),
+        cssHtmlOnly: diff(files.css, fromManifest.css), cssManifestOnly: diff(fromManifest.css, files.css),
+      });
+    }
+  } else if (fromManifest) {
+    files = fromManifest;
+    source = 'manifest';
+  } else {
+    return { route, group, budgetKb, source: 'none', unmeasured: true };
+  }
+  const sizes = measure(files);
   const jsKb = sizes.jsBytes / KB;
   return {
-    route, group, budgetKb,
+    route, group, budgetKb, source,
     jsGzipBytes: sizes.jsBytes, jsGzipKb: Number(jsKb.toFixed(1)),
     legacyGzipKb: Number((sizes.legacyBytes / KB).toFixed(1)), modernGzipKb: Number(((sizes.jsBytes - sizes.legacyBytes) / KB).toFixed(1)),
     cssGzipBytes: sizes.cssBytes, cssGzipKb: Number((sizes.cssBytes / KB).toFixed(1)),
@@ -103,13 +170,18 @@ const pages = [...htmlFiles(appDir)].map((file) => {
   };
 }).sort((a, b) => a.group.localeCompare(b.group) || a.route.localeCompare(b.route));
 
+const unmeasured = pages.filter((page) => page.unmeasured);
+const measured = pages.filter((page) => !page.unmeasured);
+pages.length = 0;
+pages.push(...measured);
+
 const pad = (value, width, right = false) => (right ? String(value).padStart(width) : String(value).padEnd(width));
 const widths = { route: Math.max(5, ...pages.map((page) => page.route.length)), group: 7 };
-console.log(`\nCompressed (gzip) JavaScript and CSS per prerendered page${enforce ? ' [ENFORCING]' : ' [report only]'}\n`);
-console.log([pad('Route', widths.route), pad('Group', widths.group), pad('JS KB', 8, true), pad('Modern', 8, true), pad('CSS KB', 8, true), pad('JS files', 9, true), pad('Budget', 8, true), '  Status'].join('  '));
+console.log(`\nCompressed (gzip) JavaScript and CSS per page${enforce ? ' [ENFORCING]' : ' [report only]'}\n`);
+console.log([pad('Route', widths.route), pad('Group', widths.group), pad('Source', 9), pad('JS KB', 8, true), pad('Modern', 8, true), pad('CSS KB', 8, true), pad('JS files', 9, true), pad('Budget', 8, true), '  Status'].join('  '));
 for (const page of pages) {
   console.log([
-    pad(page.route, widths.route), pad(page.group, widths.group), pad(page.jsGzipKb.toFixed(1), 8, true),
+    pad(page.route, widths.route), pad(page.group, widths.group), pad(page.source, 9), pad(page.jsGzipKb.toFixed(1), 8, true),
     pad(page.modernGzipKb.toFixed(1), 8, true), pad(page.cssGzipKb.toFixed(1), 8, true), pad(page.jsFiles, 9, true),
     pad(page.budgetKb === null ? '-' : page.budgetKb, 8, true), `  ${page.overBudget ? 'OVER BUDGET' : page.budgetKb === null ? '' : 'ok'}`,
   ].join('  '));
@@ -130,13 +202,18 @@ for (const item of summary) console.log(`${item.group}: ${item.pages} page(s), $
 console.log(over.length
   ? `\n${over.length} page(s) over budget${enforce ? '' : ' (not enforced; set JS_BUDGET_ENFORCE=1 to fail the build)'}.`
   : '\nNo page is over a configured budget.');
-console.log('Dynamic routes that are not prerendered (for example /jobs/[id] and /assets/[id]) have no HTML and are not measured.');
+console.log('Source: html = prerendered page HTML; manifest = build-manifest.json root files + the page\'s client-reference manifest (dynamic pages).');
+if (unmeasured.length) console.log(`Warning: no HTML or manifest for ${unmeasured.map((p) => p.route).join(', ')}; these pages were NOT measured.`);
+for (const item of validation) {
+  const parts = [['html only', item.htmlOnly], ['manifest only', item.manifestOnly], ['css html only', item.cssHtmlOnly], ['css manifest only', item.cssManifestOnly]].filter(([, list]) => list.length);
+  if (parts.length) console.log(`Method check ${item.route}: ${parts.map(([name, list]) => `${name} ${list.join(', ')}`).join('; ')}`);
+}
 
 const output = join(nextDir, 'js-budget.json');
 writeFileSync(output, JSON.stringify({
   generatedAt: new Date().toISOString(), enforce, compression: 'gzip level 9', unit: 'KB = 1024 bytes',
   budgets: { public: config.public ?? null, console: config.console ?? null, overrides: config.overrides ?? {} },
-  summary, pages,
+  summary, pages, unmeasured: unmeasured.map((page) => page.route), methodCheck: validation,
 }, null, 2) + '\n');
 console.log(`Wrote ${relative(root, output)}`);
 
