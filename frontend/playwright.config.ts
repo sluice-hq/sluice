@@ -13,4 +13,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     ...devices['Desktop Chrome'],
   },
+  projects: [
+    // Signs up the one user, project, pipeline, asset and run that the signed-in specs share. The API allows
+    // only 5 sign-ups per client address per 15 minutes, so specs cannot each create their own user.
+    { name: 'setup', testMatch: /.*\.setup\.ts/ },
+    { name: 'chromium', testIgnore: /.*\.setup\.ts/, dependencies: ['setup'] },
+  ],
 });
