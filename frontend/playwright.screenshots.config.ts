@@ -32,8 +32,9 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     ...devices['Desktop Chrome'],
     channel,
-    viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    // 1280 wide keeps the text large once GitHub scales the image to its column; 2x keeps it sharp.
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
     locale: 'en-US',
     timezoneId: 'UTC',
     reducedMotion: 'reduce',
