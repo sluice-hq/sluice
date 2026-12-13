@@ -108,7 +108,7 @@ describe('path helpers', () => {
     expect(summarizePath(gates(['passed', 'allow']))).toBe('Allowed by local model');
     expect(summarizePath(gates(['passed', 'passed', 'passed', 'passed', 'review']))).toBe('In review after every gate was unsure');
     expect(summarizePath(gates(['passed', 'passed', 'review']))).toBe('In review after every gate was unsure');
-    expect(summarizePath(gates(['skipped', 'review']))).toBe('In review by local model');
+    expect(summarizePath(gates(['skipped', 'review']))).toBe('Sent to review by local model');
     expect(summarizePath(gates(['passed', 'passed', 'passed', 'passed', 'block']))).toBe('Blocked by reviewer');
     expect(summarizePath(gates(['passed']))).toBe('No decision yet');
   });

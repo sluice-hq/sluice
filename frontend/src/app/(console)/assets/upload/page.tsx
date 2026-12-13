@@ -322,12 +322,12 @@ export default function UploadPage() {
           <section className="space-y-2" aria-labelledby="pipeline-heading">
             <h3 id="pipeline-heading" className="font-semibold">1. Select the pipeline</h3>
             <PublishedPipelineCombobox pipelines={pipelines} selected={pipeline} disabled={isBusy || pipelinesLoading} loading={pipelinesLoading} onSelect={(nextPipeline) => { setPipelineSelection({ projectId, pipeline: nextPipeline }); setFile(null); clearAttempt(); }} />
-            {pipelinesError && <p className="text-sm text-status-error" role="alert">Could not load published pipelines. Check the API connection, then refresh.</p>}
+            {pipelinesError && <p className="text-sm text-block" role="alert">Could not load published pipelines. Check the API connection, then refresh.</p>}
             {!pipelinesLoading && !pipelinesError && pipelines.length === 0 && <p className="text-sm text-muted-foreground">This project has no published pipelines yet.</p>}
             {pipeline && <div className="rounded-lg border border-border bg-background/60 p-3 text-sm" role="note">
               <p><span className="font-medium">Accepted types:</span> {acceptedTypes.join(', ') || 'None enabled by the server'}</p>
               <p className="mt-1"><span className="font-medium">Maximum file size:</span> {maxBytes > 0 ? formatBytes(maxBytes) : 'Unavailable'}</p>
-              {!pipeline.contractUsable && <p className="mt-2 text-status-error" role="alert">{pipeline.contractIssue}</p>}
+              {!pipeline.contractUsable && <p className="mt-2 text-block" role="alert">{pipeline.contractIssue}</p>}
               {pipeline.inputContract.maxPixels > 0 && <p className="mt-1 text-muted-foreground">Images are also verified server-side up to {pipeline.inputContract.maxPixels.toLocaleString()} pixels.</p>}
             </div>}
           </section>
@@ -356,7 +356,7 @@ export default function UploadPage() {
             })}
           </ol>}
 
-          {error && <div className="flex items-start gap-3 rounded-md border border-status-error/30 bg-status-error/10 p-4 text-sm text-status-error" role="alert"><XCircle className="mt-0.5 size-5 shrink-0" /><div><h4 className="font-semibold">Test could not continue</h4><p>{error}</p>{phase === 'ERROR' && <p className="mt-1 text-foreground">Completed phases are retained; retry resumes at the failed phase with the same idempotency key.</p>}</div></div>}
+          {error && <div className="flex items-start gap-3 rounded-md border border-block-line bg-block-subtle p-4 text-sm text-block" role="alert"><XCircle className="mt-0.5 size-5 shrink-0" /><div><h4 className="font-semibold">Test could not continue</h4><p>{error}</p>{phase === 'ERROR' && <p className="mt-1 text-foreground">Completed phases are retained; retry resumes at the failed phase with the same idempotency key.</p>}</div></div>}
 
           <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
             {phase === 'ERROR' && <Button variant="outline" onClick={() => { attempt.current = { assetId: null, uploadUrl: null, requestKey: '', completionKey: '', runKey: '' }; setFailedPhase(null); setError(null); setPhase('IDLE'); }}>Start over</Button>}

@@ -86,7 +86,7 @@ export function totalCostUsd(gates: readonly DecisionGate[]): number {
   return gates.reduce((sum, gate) => sum + (gate.costUsd ?? 0), 0);
 }
 
-/** "Blocked by fingerprint", "In review after every gate was unsure", or "No decision yet". */
+/** "Blocked by fingerprint", "Sent to review by azure", "In review after every gate was unsure", or "No decision yet". */
 export function summarizePath(gates: readonly DecisionGate[]): string {
   const decided = decidingGate(gates);
   if (!decided) return 'No decision yet';
@@ -95,7 +95,8 @@ export function summarizePath(gates: readonly DecisionGate[]): string {
   if (decided.state === 'review' && position > 0 && unsureBefore === position) {
     return 'In review after every gate was unsure';
   }
-  return `${defaultStateText(decided.state)} by ${gateLabel(decided).toLowerCase()}`;
+  const name = gateLabel(decided).toLowerCase();
+  return decided.state === 'review' ? `Sent to review by ${name}` : `${defaultStateText(decided.state)} by ${name}`;
 }
 
 const stateTone: Record<GateState, string> = {

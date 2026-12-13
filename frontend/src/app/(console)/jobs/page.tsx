@@ -64,7 +64,7 @@ export default function JobsPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Activity className="w-6 h-6 text-gray-500" />
+          <Activity className="w-6 h-6 text-muted-foreground" />
           Runs
         </h2>
         <p className="text-muted-foreground mt-1">Inspect durable pipeline executions, step results, and outputs.</p>
