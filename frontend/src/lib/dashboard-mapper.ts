@@ -36,8 +36,8 @@ export function mapDashboardOverview(dto: DashboardOverview): DashboardOverviewV
     stats: {
       media: { label: 'Media', value: formatCount(dto.totalAssets ?? 0), href: '/media' },
       running: { label: 'Running', value: formatCount(dto.runningJobs ?? 0), href: '/runs?status=RUNNING' },
-      // "Queued" counts runs that are queued or waiting to retry; the list filter takes one status, so it opens QUEUED.
-      queued: { label: 'Queued', value: formatCount(dto.queuedJobs ?? 0), href: '/runs?status=QUEUED' },
+      // "Queued" counts QUEUED and RETRY_WAIT runs, but GET /runs takes a single status, so no list matches the figure.
+      queued: { label: 'Queued', value: formatCount(dto.queuedJobs ?? 0) },
       successRate: { label: 'Success rate', value: successRate(dto.completedJobs, dto.failedJobs) },
       failed: { label: 'Failed', value: formatCount(dto.failedJobs ?? 0), href: '/runs?status=FAILED' },
     },

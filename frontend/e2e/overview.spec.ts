@@ -19,7 +19,8 @@ test.describe('overview', () => {
     const totals = page.getByRole('region', { name: 'Totals' });
     await expect(totals.getByRole('link', { name: /^Media/ })).toHaveAttribute('href', '/media');
     await expect(totals.getByRole('link', { name: /^Running/ })).toHaveAttribute('href', '/runs?status=RUNNING');
-    await expect(totals.getByRole('link', { name: /^Queued/ })).toHaveAttribute('href', '/runs?status=QUEUED');
+    // Queued counts queued and retrying runs together, which no single status filter lists.
+    await expect(totals.getByRole('link', { name: /^Queued/ })).toHaveCount(0);
     await expect(totals.getByRole('link', { name: /^Failed/ })).toHaveAttribute('href', '/runs?status=FAILED');
     await expect(totals.getByRole('link', { name: /^Success rate/ })).toHaveCount(0);
     await totals.getByRole('link', { name: /^Failed/ }).click();

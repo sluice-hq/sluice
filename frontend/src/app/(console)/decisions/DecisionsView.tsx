@@ -70,6 +70,11 @@ export function DecisionsView() {
     params.delete('page');
     navigate(params);
   };
+  const returnToFirstPage = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('page');
+    navigate(params);
+  };
   const goToPage = (nextPage: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('page', String(nextPage));
@@ -129,7 +134,9 @@ export function DecisionsView() {
         <EmptyState
           title={page > 0 ? 'No decisions on this page' : hasFilters ? 'No decisions match these filters' : 'No decisions yet'}
           description={page > 0 ? 'Return to the first page or adjust the filters.' : hasFilters ? 'Try removing a filter or broadening the created-date range.' : 'Decisions appear after a run of a pipeline that includes governance.content-safety.'}
-          action={hasQueryState ? <Button variant="outline" onClick={resetFilters}>{page > 0 ? 'Return to first page' : 'Reset filters'}</Button> : undefined}
+          action={page > 0
+            ? <Button variant="outline" onClick={returnToFirstPage}>Return to first page</Button>
+            : hasFilters ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : undefined}
         />
       ) : (
         <div className="overflow-hidden rounded-container border border-border bg-card">

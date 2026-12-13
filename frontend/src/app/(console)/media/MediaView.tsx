@@ -73,6 +73,11 @@ export function MediaView() {
     params.delete('page');
     navigate(params);
   };
+  const returnToFirstPage = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('page');
+    navigate(params);
+  };
   const goToPage = (nextPage: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('page', String(nextPage));
@@ -143,12 +148,14 @@ export function MediaView() {
         <TableSkeleton />
       ) : !pageData?.content?.length ? (
         <EmptyState
-          title={hasFilters ? 'No media matches these filters' : 'No media found'}
-          description={hasFilters ? 'Try removing a filter or broadening your search.' : 'Media appears here after an API upload or a pipeline test.'}
+          title={page > 0 ? 'No media on this page' : hasFilters ? 'No media matches these filters' : 'No media found'}
+          description={page > 0 ? 'Return to the first page or adjust the filters.' : hasFilters ? 'Try removing a filter or broadening your search.' : 'Media appears here after an API upload or a pipeline test.'}
           action={
-            hasFilters
-              ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button>
-              : <Link href="/media/upload"><Button variant="outline">Test your first pipeline</Button></Link>
+            page > 0
+              ? <Button variant="outline" onClick={returnToFirstPage}>Return to first page</Button>
+              : hasFilters
+                ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button>
+                : <Link href="/media/upload"><Button variant="outline">Test your first pipeline</Button></Link>
           }
         />
       ) : (

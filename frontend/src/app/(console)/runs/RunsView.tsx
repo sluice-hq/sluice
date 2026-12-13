@@ -71,6 +71,12 @@ export function RunsView() {
     router.push(query ? `/runs?${query}` : '/runs');
   };
   const resetFilters = () => router.push('/runs');
+  const returnToFirstPage = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('page');
+    const query = params.toString();
+    router.push(query ? `/runs?${query}` : '/runs');
+  };
   const goToPage = (nextPage: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('page', String(nextPage));
@@ -101,7 +107,7 @@ export function RunsView() {
         </label>
         <div className="flex items-end gap-2">
           <Button type="submit" size="sm">Apply</Button>
-          <Button type="button" size="sm" variant="outline" onClick={resetFilters}>Reset</Button>
+          <Button type="button" size="sm" variant="outline" onClick={resetFilters} disabled={!hasFilters && page === 0}>Reset</Button>
         </div>
       </form>
 
@@ -113,9 +119,11 @@ export function RunsView() {
         <TableSkeleton />
       ) : !pageData?.content?.length ? (
         <EmptyState
-          title={hasFilters ? 'No runs match these filters' : 'No runs found'}
-          description={hasFilters ? 'Try broadening the filters or reset them.' : 'Runs appear after an API upload or a pipeline test.'}
-          action={hasFilters ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : <Link href="/media/upload"><Button variant="outline">Upload media</Button></Link>}
+          title={page > 0 ? 'No runs on this page' : hasFilters ? 'No runs match these filters' : 'No runs found'}
+          description={page > 0 ? 'Return to the first page or adjust the filters.' : hasFilters ? 'Try broadening the filters or reset them.' : 'Runs appear after an API upload or a pipeline test.'}
+          action={page > 0
+            ? <Button variant="outline" onClick={returnToFirstPage}>Return to first page</Button>
+            : hasFilters ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : <Link href="/media/upload"><Button variant="outline">Upload media</Button></Link>}
         />
       ) : (
         <div className="overflow-hidden rounded-container border border-border bg-card">

@@ -23,7 +23,9 @@ describe('mapDashboardOverview', () => {
     const { stats } = mapDashboardOverview(overview());
     expect(stats.media).toEqual({ label: 'Media', value: '1,234', href: '/media' });
     expect(stats.running).toEqual({ label: 'Running', value: '2', href: '/runs?status=RUNNING' });
-    expect(stats.queued).toEqual({ label: 'Queued', value: '3', href: '/runs?status=QUEUED' });
+    // Queued adds QUEUED and RETRY_WAIT, which no single status filter lists, so it does not link.
+    expect(stats.queued).toEqual({ label: 'Queued', value: '3' });
+    expect(stats.queued).not.toHaveProperty('href');
     // The success rate is a ratio, so there is no list behind it.
     expect(stats.successRate).toEqual({ label: 'Success rate', value: '90%' });
     expect(stats.failed).toEqual({ label: 'Failed', value: '1', href: '/runs?status=FAILED' });
