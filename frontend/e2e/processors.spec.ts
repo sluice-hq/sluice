@@ -51,6 +51,8 @@ test('the accepted-input filter keeps only processors that accept that type', as
   await page.goto('/processors');
   await page.getByLabel('Accepted input').selectOption('image/png');
   await expect(page).toHaveURL(/input=image%2Fpng/);
+  // count() does not wait; the list may still be loading in the browser.
+  await expect(page.getByRole('article').first()).toBeVisible();
   const count = await page.getByRole('article').count();
   expect(count).toBeGreaterThan(0);
   expect(count).toBeLessThan(8);
@@ -76,11 +78,13 @@ test('search and category combine and reset together', async ({ page }) => {
 test('sorting by name orders the processors alphabetically within each category group', async ({ page }) => {
   await page.goto('/processors');
   await expect(page.getByLabel('Sort by').locator('option')).toHaveText(['Name', 'Category', 'Input file type', 'Newest release']);
+  // allTextContents() does not wait. When the server prefetch times out the browser loads the list itself, so wait for it.
+  await expect(page.getByRole('article')).toHaveCount(7);
   const byName = await articleTitles(page);
-  expect(byName).toHaveLength(7);
 
   await page.getByLabel('Sort by').selectOption('category');
   await expect(page).toHaveURL(/sort=category/);
+  await expect(page.getByRole('article')).toHaveCount(7);
   const byCategory = await articleTitles(page);
   expect([...byCategory].sort()).toEqual([...byName].sort());
   await page.getByLabel('Sort by').selectOption('newest');
