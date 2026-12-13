@@ -85,7 +85,7 @@ export function RunsView() {
 
   return (
     <div className="space-y-6">
-      <form key={filterQuery} onSubmit={updateFilters} className="grid gap-3 rounded-container border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filter runs">
+      <form key={filterQuery} onSubmit={updateFilters} className="grid gap-3 rounded-container border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]" aria-label="Filter runs">
         <label className={fieldLabel}>
           Status
           <NativeSelect name="status" aria-label="Status" defaultValue={filters.status}>
@@ -105,9 +105,9 @@ export function RunsView() {
           To
           <Input key={hydrated ? 'local' : 'server'} type="datetime-local" name="to" aria-label="To" defaultValue={hydrated && filters.to ? toDateTimeLocalValue(filters.to) : ''} />
         </label>
-        <div className="flex items-end gap-2">
-          <Button type="submit" size="sm">Apply</Button>
-          <Button type="button" size="sm" variant="outline" onClick={resetFilters} disabled={!hasFilters && page === 0}>Reset</Button>
+        <div className="flex flex-wrap items-end gap-2">
+          <Button type="submit">Apply</Button>
+          <Button type="button" variant="outline" onClick={resetFilters} disabled={!hasFilters && page === 0}>Reset</Button>
         </div>
       </form>
 

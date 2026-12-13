@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PROJECT_ID, resolveBackend, session } from './fixtures';
 
 /**
@@ -10,7 +10,8 @@ import { PROJECT_ID, resolveBackend, session } from './fixtures';
  */
 
 const OUTPUT_DIR = resolve(process.cwd(), '..', 'docs', 'screenshots');
-const MAX_BYTES = 150 * 1024;
+// Images are 2x, so four times the pixels of the viewport.
+const MAX_BYTES = 400 * 1024;
 const THEMES = ['light', 'dark'] as const;
 
 interface Shot {
@@ -22,8 +23,8 @@ interface Shot {
   ready: (page: Page) => Promise<void>;
   /** Extra steps after load, before the picture. */
   prepare?: (page: Page) => Promise<void>;
-  /** Clip taller than the viewport (taken from the full page). */
-  height?: number;
+  /** Take the full page down to the bottom of this element, so the picture never ends mid-section. */
+  clipTo?: (page: Page) => Locator;
 }
 
 // Pages shown in the README today. Sign-in joins once its redesign lands, so the committed images never show a page
@@ -31,7 +32,12 @@ interface Shot {
 const README_PAGES = new Set(['landing', 'overview', 'decisions', 'media', 'policies', 'processors']);
 
 const ALL_SHOTS: Shot[] = [
-  { name: 'landing', path: '/', signedIn: false, height: 1000, ready: (page) => expect(page.getByRole('heading', { level: 1 })).toBeVisible() },
+  {
+    name: 'landing', path: '/', signedIn: false,
+    ready: (page) => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
+    // The hero, the run example and the three facts under it.
+    clipTo: (page) => page.locator('main > section').nth(2),
+  },
   { name: 'login', path: '/login', signedIn: false, ready: (page) => expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible() },
   { name: 'overview', path: '/app', signedIn: true, ready: (page) => expect(page.getByRole('link', { name: 'oak-dresser-front.jpg' }).or(page.getByText('oak-dresser-front.jpg')).first()).toBeVisible() },
   { name: 'decisions', path: '/decisions', signedIn: true, ready: (page) => expect(page.getByText('Showing 1-20 of 1,237 decisions')).toBeVisible() },
@@ -142,10 +148,17 @@ for (const theme of THEMES) {
       expect(await page.evaluate(() => [...document.fonts].filter((face) => face.status === 'loading').length)).toBe(0);
       await page.mouse.move(0, 0);
 
+      let clip: { x: number; y: number; width: number; height: number } | undefined;
+      if (shot.clipTo) {
+        // The page is still scrolled to the top, so the box's viewport coordinates are page coordinates.
+        const box = await shot.clipTo(page).boundingBox();
+        if (!box) throw new Error(`${shot.name}: the clip element is not on the page`);
+        clip = { x: 0, y: 0, width: page.viewportSize()?.width ?? 1280, height: Math.ceil(box.y + box.height) };
+      }
       const png = await page.screenshot({
         animations: 'disabled',
         caret: 'hide',
-        ...(shot.height ? { fullPage: true, clip: { x: 0, y: 0, width: 1440, height: shot.height } } : {}),
+        ...(clip ? { fullPage: true, clip } : {}),
       });
       await encode(png, shot.name, theme);
       expect(unexpected, 'errors and unmocked requests while rendering').toEqual([]);

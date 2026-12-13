@@ -26,57 +26,47 @@ Pipelines are built from versioned processors (validate, resize, strip metadata,
 
 ## Screenshots
 
+**Overview**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
-  <img src="docs/screenshots/overview-light.webp" alt="Sluice Overview page for the marketplace-prod project, showing totals, recent media and recent runs">
+  <img src="docs/screenshots/overview-light.webp" width="100%" alt="Sluice Overview page for the marketplace-prod project, showing totals, recent media and recent runs">
 </picture>
 
-<p><sub>Overview</sub></p>
+**Decisions**
 
-<table>
-  <tr>
-    <td width="50%">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/decisions-dark.webp">
-  <img src="docs/screenshots/decisions-light.webp" alt="Sluice Decisions page listing allowed, in review and blocked runs of the listing-photos policy">
+  <img src="docs/screenshots/decisions-light.webp" width="100%" alt="Sluice Decisions page listing allowed, in review and blocked runs of the listing-photos policy">
 </picture>
-      <p><sub>Decisions</sub></p>
-    </td>
-    <td width="50%">
+
+**Media**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/media-dark.webp">
-  <img src="docs/screenshots/media-light.webp" alt="Sluice Media page with filters and the uploaded listing photos">
+  <img src="docs/screenshots/media-light.webp" width="100%" alt="Sluice Media page with filters and the uploaded listing photos">
 </picture>
-      <p><sub>Media</sub></p>
-    </td>
-  </tr>
-</table>
 
-<table>
-  <tr>
-    <td width="50%">
+**Policies**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/policies-dark.webp">
-  <img src="docs/screenshots/policies-light.webp" alt="Sluice Policies page with the listing-photos pipeline open, showing its flow from input types through four steps to a WebP output">
+  <img src="docs/screenshots/policies-light.webp" width="100%" alt="Sluice Policies page with the listing-photos pipeline open, showing its flow from input types through four steps to a WebP output">
 </picture>
-      <p><sub>Policies</sub></p>
-    </td>
-    <td width="50%">
+
+**Processors**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/processors-dark.webp">
-  <img src="docs/screenshots/processors-light.webp" alt="Sluice Processors page with filters and processors grouped by category">
+  <img src="docs/screenshots/processors-light.webp" width="100%" alt="Sluice Processors page with filters and processors grouped by category">
 </picture>
-      <p><sub>Processors</sub></p>
-    </td>
-  </tr>
-</table>
+
+**Landing page**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.webp">
-  <img src="docs/screenshots/landing-light.webp" alt="Sluice landing page">
+  <img src="docs/screenshots/landing-light.webp" width="100%" alt="Sluice landing page">
 </picture>
-
-<p><sub>Landing page</sub></p>
 
 The images are generated from fixture data with no backend running. See [frontend/README.md](frontend/README.md).
 

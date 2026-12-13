@@ -95,7 +95,7 @@ export function DecisionsView() {
   return (
     <div className="space-y-6">
       <form key={filterQuery} onSubmit={applyFilters} className="space-y-4 rounded-container border border-border bg-card p-4" aria-label="Filter decisions">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
           <div className="grid gap-1.5">
             <label htmlFor="decision-filter" className="block text-xs font-medium text-muted-foreground">Decision</label>
             <NativeSelect id="decision-filter" name="decision" defaultValue={filters.decision}>
@@ -115,9 +115,9 @@ export function DecisionsView() {
             Created through
             <Input type="date" name="to" defaultValue={filters.to} />
           </label>
-          <div className="flex items-end gap-2">
-            <Button type="submit" size="sm"><Search aria-hidden="true" />Apply filters</Button>
-            <Button type="button" size="sm" variant="outline" onClick={resetFilters} disabled={!hasQueryState}>Reset</Button>
+          <div className="flex flex-wrap items-end gap-2">
+            <Button type="submit"><Search aria-hidden="true" />Apply filters</Button>
+            <Button type="button" variant="outline" onClick={resetFilters} disabled={!hasQueryState}>Reset</Button>
           </div>
         </div>
         {filterError ? <p role="alert" className="text-sm text-destructive">{filterError}</p> : null}

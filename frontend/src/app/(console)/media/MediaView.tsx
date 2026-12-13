@@ -131,9 +131,9 @@ export function MediaView() {
             Created through
             <Input type="date" name="to" defaultValue={filters.to} />
           </label>
-          <div className="flex items-end gap-2">
-            <Button type="submit" size="sm"><Search aria-hidden="true" />Apply filters</Button>
-            <Button type="button" size="sm" variant="outline" onClick={resetFilters} disabled={!hasFilters}>Reset</Button>
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-1">
+            <Button type="submit"><Search aria-hidden="true" />Apply filters</Button>
+            <Button type="button" variant="outline" onClick={resetFilters} disabled={!hasFilters}>Reset</Button>
           </div>
         </div>
         {filterError ? <p role="alert" className="text-sm text-destructive">{filterError}</p> : null}
