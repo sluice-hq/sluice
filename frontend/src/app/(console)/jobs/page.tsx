@@ -87,10 +87,10 @@ export default function JobsPage() {
           action={Object.values(filters).some(Boolean) ? <Button variant="outline" onClick={resetFilters}>Reset filters</Button> : <Link href="/assets/upload"><Button variant="outline">Upload an asset</Button></Link>}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-white/5 bg-card/20 shadow-lg shadow-black/20 backdrop-blur-md">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-b border-white/5 bg-white/5 text-xs uppercase text-muted-foreground">
+              <thead className="border-b border-border bg-muted text-xs text-muted-foreground">
                 <tr>
                   <th className="px-6 py-4 font-medium tracking-wider">Pipeline</th>
                   <th className="px-6 py-4 font-medium tracking-wider">Input asset</th>
@@ -99,17 +99,17 @@ export default function JobsPage() {
                   <th className="px-6 py-4 text-right font-medium tracking-wider">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-border">
                 {pageData.content.map((run) => (
-                  <tr key={run.id} className="group transition-colors hover:bg-white/5">
+                  <tr key={run.id} className="group transition-colors hover:bg-muted/60">
                     <td className="px-6 py-4">
-                      <Link href={filterQuery ? `/jobs/${run.id}?${filterQuery}` : `/jobs/${run.id}`} className="font-medium text-primary hover:underline">
+                      <Link href={filterQuery ? `/jobs/${run.id}?${filterQuery}` : `/jobs/${run.id}`} className="font-medium text-link hover:underline">
                         {run.pipeline?.slug ?? 'Not available'} <span className="font-mono text-xs text-muted-foreground">{run.pipeline?.version != null ? `v${run.pipeline.version}` : 'Not available'}</span>
                       </Link>
                       <p className="mt-1 font-mono text-xs text-muted-foreground">{run.id}</p>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs text-muted-foreground">
-                      {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="hover:text-primary hover:underline">{run.inputAssetId}</Link> : 'Not available'}
+                      {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="hover:text-link hover:underline">{run.inputAssetId}</Link> : 'Not available'}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{run.createdAt ? new Date(run.createdAt).toLocaleString() : 'Not available'}</td>
                     <td className="max-w-sm px-6 py-4 text-muted-foreground">{terminalSummary(run)}</td>
@@ -119,11 +119,11 @@ export default function JobsPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-white/5 bg-black/20 px-6 py-4 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-border bg-stage px-6 py-4 text-xs text-muted-foreground">
             <span>Showing {pageData.numberOfElements} of {pageData.totalElements} runs</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={pageData.first} onClick={() => goToPage(page - 1)} className="border-white/10 bg-white/5 text-muted-foreground">Previous</Button>
-              <Button variant="outline" size="sm" disabled={pageData.last} onClick={() => goToPage(page + 1)} className="border-white/10 bg-white/5 text-muted-foreground">Next</Button>
+              <Button variant="outline" size="sm" disabled={pageData.first} onClick={() => goToPage(page - 1)} className="border-border bg-muted text-muted-foreground">Previous</Button>
+              <Button variant="outline" size="sm" disabled={pageData.last} onClick={() => goToPage(page + 1)} className="border-border bg-muted text-muted-foreground">Next</Button>
             </div>
           </div>
         </div>

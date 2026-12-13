@@ -114,7 +114,7 @@ export default function AssetsPage() {
           </label>
           <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
             Status
-            <select name="status" defaultValue={filters.status} className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm">
+            <select name="status" defaultValue={filters.status} className="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm">
               <option value="">Any status</option>
               <option value="PENDING">Pending</option>
               <option value="COMPLETED">Completed</option>
@@ -122,7 +122,7 @@ export default function AssetsPage() {
           </label>
           <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
             Media family
-            <select name="type" defaultValue={filters.mediaType} className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm">
+            <select name="type" defaultValue={filters.mediaType} className="h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm">
               <option value="">Any media</option>
               <option value="image">Images</option>
               <option value="video">Videos</option>
@@ -155,7 +155,7 @@ export default function AssetsPage() {
           <div className="flex flex-wrap items-center gap-2" aria-label="Applied asset filters">
             <span className="text-xs text-muted-foreground">Applied:</span>
             {activeFilters.map(([name, label]) => (
-              <button key={name} type="button" onClick={() => removeFilter(name)} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove ${label}`}>
+              <button key={name} type="button" onClick={() => removeFilter(name)} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-link transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove ${label}`}>
                 {label}<X className="size-3" />
               </button>
             ))}
@@ -178,10 +178,10 @@ export default function AssetsPage() {
           }
         />
       ) : (
-        <div className="border border-white/5 rounded-xl bg-card/20 backdrop-blur-md overflow-hidden shadow-lg shadow-black/20">
+        <div className="border border-border rounded-xl bg-card overflow-hidden shadow-lg shadow-black/20">
           <div className="overflow-x-auto">
           <table className="w-full min-w-[980px] text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase bg-white/5 border-b border-white/5">
+            <thead className="text-xs text-muted-foreground bg-muted border-b border-border">
               <tr>
                 <th className="px-6 py-4 font-medium tracking-wider">Filename</th>
                 <th className="px-6 py-4 font-medium tracking-wider">Size</th>
@@ -191,10 +191,10 @@ export default function AssetsPage() {
                 <th className="px-6 py-4 font-medium tracking-wider text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-border">
               {pageData.content.map((asset) => (
-                <tr key={asset.id} className="hover:bg-white/5 transition-colors group">
-                  <td className="px-6 py-4 font-medium text-primary group-hover:text-primary-foreground transition-colors">
+                <tr key={asset.id} className="hover:bg-muted/60 transition-colors group">
+                  <td className="px-6 py-4 font-medium text-link group-hover:text-link-hover transition-colors">
                     <Link href={`/assets/${asset.id}`}>{asset.filename}</Link>
                   </td>
                   <td className="px-6 py-4 text-muted-foreground group-hover:text-foreground/80 transition-colors">{(asset.size / 1024 / 1024).toFixed(2)} MB</td>
@@ -211,11 +211,11 @@ export default function AssetsPage() {
             </tbody>
           </table>
           </div>
-          <div className="px-6 py-4 border-t border-white/5 bg-black/20 text-xs text-muted-foreground flex justify-between items-center">
+          <div className="px-6 py-4 border-t border-border bg-stage text-xs text-muted-foreground flex justify-between items-center">
             <span>Showing {page * pageSize + 1}-{page * pageSize + pageData.numberOfElements} of {pageData.totalElements} assets</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={pageData.first} onClick={() => goToPage(page - 1)} className="border-white/10 bg-white/5 text-muted-foreground">Previous</Button>
-              <Button variant="outline" size="sm" disabled={pageData.last} onClick={() => goToPage(page + 1)} className="border-white/10 bg-white/5 text-muted-foreground">Next</Button>
+              <Button variant="outline" size="sm" disabled={pageData.first} onClick={() => goToPage(page - 1)} className="border-border bg-muted text-muted-foreground">Previous</Button>
+              <Button variant="outline" size="sm" disabled={pageData.last} onClick={() => goToPage(page + 1)} className="border-border bg-muted text-muted-foreground">Next</Button>
             </div>
           </div>
         </div>

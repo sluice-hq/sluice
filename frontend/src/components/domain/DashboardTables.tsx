@@ -8,17 +8,17 @@ export function RecentAssetsTable({ assets }: { assets: Asset[] }) {
     <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col h-full w-full">
       <div className="p-6 border-b border-border flex justify-between items-center bg-card">
         <div>
-          <h3 className="text-lg font-semibold text-white tracking-tight">Recent Assets</h3>
+          <h3 className="text-lg font-semibold text-foreground tracking-tight">Recent Assets</h3>
           <p className="text-sm text-muted-foreground">Latest media uploaded for processing</p>
         </div>
-        <Link href="/assets" className="text-sm text-primary hover:text-primary/80 font-medium transition-colors">
+        <Link href="/assets" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
           View All
         </Link>
       </div>
       
       <div className="overflow-x-auto flex-1">
         <table className="w-full text-sm text-left h-full">
-          <thead className="text-xs text-muted-foreground uppercase bg-background/50 border-b border-border">
+          <thead className="text-xs text-muted-foreground bg-background/50 border-b border-border">
             <tr>
               <th className="px-6 py-4 font-medium">Asset Name</th>
               <th className="px-6 py-4 font-medium">Size</th>
@@ -34,13 +34,13 @@ export function RecentAssetsTable({ assets }: { assets: Asset[] }) {
               </tr>
             ) : (
               assets.slice(0, 5).map((asset) => (
-                <tr key={asset.id} className="hover:bg-white/[0.02] transition-colors group">
+                <tr key={asset.id} className="hover:bg-muted/60 transition-colors group">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded bg-background flex items-center justify-center border border-border group-hover:border-primary/50 transition-colors">
                         <FileTypeIcon contentType={asset.contentType} />
                       </div>
-                      <span className="font-medium text-white truncate max-w-[200px]" title={asset.filename}>
+                      <span className="font-medium text-foreground truncate max-w-[200px]" title={asset.filename}>
                         {asset.filename}
                       </span>
                     </div>
@@ -66,17 +66,17 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
     <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col h-full w-full">
       <div className="p-6 border-b border-border flex justify-between items-center bg-card">
         <div>
-          <h3 className="text-lg font-semibold text-white tracking-tight">Recent Jobs</h3>
+          <h3 className="text-lg font-semibold text-foreground tracking-tight">Recent Jobs</h3>
           <p className="text-sm text-muted-foreground">Latest pipeline executions</p>
         </div>
-        <Link href="/jobs" className="text-sm text-primary hover:text-primary/80 font-medium transition-colors">
+        <Link href="/jobs" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
           View All
         </Link>
       </div>
       
       <div className="overflow-x-auto flex-1">
         <table className="w-full text-sm text-left h-full">
-          <thead className="text-xs text-muted-foreground uppercase bg-background/50 border-b border-border">
+          <thead className="text-xs text-muted-foreground bg-background/50 border-b border-border">
             <tr>
               <th className="px-6 py-4 font-medium">Job ID</th>
               <th className="px-6 py-4 font-medium">Status</th>
@@ -92,7 +92,7 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
               </tr>
             ) : (
               jobs.slice(0, 5).map((job) => (
-                <tr key={job.id} className="hover:bg-white/[0.02] transition-colors group">
+                <tr key={job.id} className="hover:bg-muted/60 transition-colors group">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs text-muted-foreground bg-background px-2 py-1 rounded border border-border group-hover:border-primary/30 transition-colors">
@@ -118,7 +118,7 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
 
 function FileTypeIcon({ contentType }: { contentType: string }) {
   const type = contentType.toLowerCase();
-  if (type.includes('video')) return <FileVideo className="w-4 h-4 text-primary" />;
+  if (type.includes('video')) return <FileVideo className="w-4 h-4 text-link" />;
   if (type.includes('audio')) return <FileAudio className="w-4 h-4 text-status-warning" />;
   if (type.includes('image')) return <FileImage className="w-4 h-4 text-status-success" />;
   if (type.includes('text') || type.includes('json')) return <FileText className="w-4 h-4 text-muted-foreground" />;

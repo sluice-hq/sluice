@@ -12,7 +12,7 @@ import { navigateWithReload } from '@/lib/navigation';
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function VerifyEmailPage() {
-  return <Suspense fallback={<AuthShell eyebrow="SECURE YOUR ACCOUNT" title="Verify your email" subtitle="Loading verification details…"><p role="status" className="mt-9 text-sm text-muted-foreground">Loading…</p></AuthShell>}><VerifyEmailForm /></Suspense>;
+  return <Suspense fallback={<AuthShell eyebrow="Secure your account" title="Verify your email" subtitle="Loading verification details…"><p role="status" className="mt-9 text-sm text-muted-foreground">Loading…</p></AuthShell>}><VerifyEmailForm /></Suspense>;
 }
 
 function VerifyEmailForm() {
@@ -81,14 +81,14 @@ function VerifyEmailForm() {
     }
   }
 
-  return <AuthShell eyebrow="SECURE YOUR ACCOUNT" title="Verify your email" subtitle="Confirm an address you control before relying on this account for production work.">
+  return <AuthShell eyebrow="Secure your account" title="Verify your email" subtitle="Confirm an address you control before relying on this account for production work.">
     <form noValidate onSubmit={submit} className="mt-9 space-y-5">
       {error && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</div>}
       {message && <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm">{message}</div>}
       <div className="space-y-2"><label htmlFor="email" className="text-sm font-medium">Email address</label><Input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setTypedEmail(event.target.value)} className="h-11" /><p className="text-xs text-muted-foreground">We will never show whether an account exists for an address.</p></div>
       <Button type="submit" className="h-11 w-full text-sm font-semibold" disabled={busy} aria-busy={busy}>{busy ? 'Sending verification link…' : message ? 'Send another verification link' : 'Send verification link'}</Button>
       {sessionEmail && <p className="flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">Signed in as {sessionEmail}<Button type="button" variant="link" size="sm" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>Sign out</Button></p>}
-      <p className="text-center text-sm text-muted-foreground">Already verified? <Link className="text-primary underline-offset-4 hover:underline" href="/app">Open dashboard</Link></p>
+      <p className="text-center text-sm text-muted-foreground">Already verified? <Link className="text-link underline-offset-4 hover:underline" href="/app">Open dashboard</Link></p>
     </form>
   </AuthShell>;
 }

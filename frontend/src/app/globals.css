@@ -18,143 +18,289 @@
   }
 }
 
+/*
+  Lightbox design tokens.
+
+  Surfaces are neutral grey so the picture is the only coloured thing on screen. Colour carries meaning only:
+  allow, review and block decisions, plus one blue for actions and links. Every text and background pair below
+  is at least 4.5:1 (checked in src/styles/tokens.test.ts, which reads this file).
+
+  Rules that keep the pairs valid:
+  - Decision text (allow, review, block) sits on background, card, popover or its own -subtle fill, never on stage
+    or hover surfaces in the light theme.
+  - Muted text may sit on every surface.
+  - Text on a solid decision fill uses the matching -foreground colour.
+*/
 @theme inline {
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+  --color-stage: var(--stage);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+
+  --color-allow: var(--allow);
+  --color-allow-foreground: var(--allow-foreground);
+  --color-allow-subtle: var(--allow-subtle);
+  --color-allow-line: var(--allow-line);
+  --color-review: var(--review);
+  --color-review-foreground: var(--review-foreground);
+  --color-review-subtle: var(--review-subtle);
+  --color-review-line: var(--review-line);
+  --color-block: var(--block);
+  --color-block-foreground: var(--block-foreground);
+  --color-block-subtle: var(--block-subtle);
+  --color-block-line: var(--block-line);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
   --color-status-success: var(--status-success);
   --color-status-running: var(--status-running);
   --color-status-warning: var(--status-warning);
   --color-status-failed: var(--status-failed);
+
+  /* Radius tiers: small for controls, larger for containers, largest for page panels. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.875rem;
+  --radius-3xl: 1.125rem;
+  --radius-4xl: 1.5rem;
+  --radius-control: 0.5rem;
+  --radius-container: 0.75rem;
+  --radius-panel: 0.875rem;
 }
 
-:root {
-  --background: #070b16;
-  --foreground: #f4f8ff;
-  --card: #10192c;
-  --card-foreground: #f4f8ff;
-  --popover: #111c31;
-  --popover-foreground: #f4f8ff;
-  --primary: #2395ff;
-  --primary-foreground: #06101f;
-  --secondary: #17233a;
-  --secondary-foreground: #e8f1ff;
-  --muted: #142038;
-  --muted-foreground: #9fb0ca;
-  --accent: #19304f;
-  --accent-foreground: #f4f8ff;
-  --destructive: #ff6b7a;
-  --border: #263754;
-  --input: #263754;
-  --ring: #5bb3ff;
-  --chart-1: #2395ff;
-  --chart-2: #46d4bf;
-  --chart-3: #8c7bff;
-  --chart-4: #ffbd59;
-  --chart-5: #f4719d;
-  --radius: 0.75rem;
-  --sidebar: #0a1121;
-  --sidebar-foreground: #c6d4e8;
-  --sidebar-primary: #2395ff;
-  --sidebar-primary-foreground: #06101f;
-  --sidebar-accent: #172b48;
-  --sidebar-accent-foreground: #f4f8ff;
-  --sidebar-border: #1d2b45;
-  --sidebar-ring: #5bb3ff;
-  --status-success: #46d4bf;
-  --status-running: #9b8cff;
-  --status-warning: #ffbd59;
-  --status-failed: #ff6b7a;
+/* Type scale: 12, 14, 16, 19, 23, 28 and 34 px. Tables use text-sm, reading text text-base. */
+@theme {
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 2.5rem;
+}
+
+/* Light is the base; .dark overrides. .light exists so a section can force the light theme inside a dark page. */
+:root,
+.light {
+  color-scheme: light;
+
+  --background: #f3f3f2;
+  --foreground: #1a1b1d;
+  --stage: #e4e4e2;
+  --card: #ffffff;
+  --card-foreground: #1a1b1d;
+  --popover: #ffffff;
+  --popover-foreground: #1a1b1d;
+  --primary: #0565c0;
+  --primary-hover: #04529c;
+  --primary-foreground: #ffffff;
+  --secondary: #e9e9e7;
+  --secondary-foreground: #1a1b1d;
+  --muted: #e9e9e7;
+  --muted-foreground: #5f6064;
+  --accent: #e9e9e7;
+  --accent-foreground: #1a1b1d;
+  --destructive: #c23047;
+  --border: #dadad7;
+  --border-strong: #cfcfcc;
+  --input: #878889;
+  --ring: #0565c0;
+  --link: #0565c0;
+  --link-hover: #04529c;
+
+  --allow: #1f7550;
+  --allow-foreground: #ffffff;
+  --allow-subtle: #ebf3ef;
+  --allow-line: #9ec1b1;
+  --review: #8f5a08;
+  --review-foreground: #ffffff;
+  --review-subtle: #f5f0e9;
+  --review-line: #cbb694;
+  --block: #c23047;
+  --block-foreground: #ffffff;
+  --block-subtle: #faecee;
+  --block-line: #dfa5ae;
+
+  --sidebar: #ececea;
+  --sidebar-foreground: #5f6064;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1a1b1d;
+  --sidebar-accent: #e1e1df;
+  --sidebar-accent-foreground: #1a1b1d;
+  --sidebar-border: #dadad7;
+  --sidebar-ring: #0565c0;
+
+  --chart-1: #0565c0;
+  --chart-2: #1f7550;
+  --chart-3: #8f5a08;
+  --chart-4: #c23047;
+  --chart-5: #5f6064;
+
+  --status-success: var(--allow);
+  --status-running: var(--foreground);
+  --status-warning: var(--review);
+  --status-failed: var(--block);
 }
 
 .dark {
   color-scheme: dark;
+
+  --background: #1e1f21;
+  --foreground: #ececea;
+  --stage: #2b2c2e;
+  --card: #252628;
+  --card-foreground: #ececea;
+  --popover: #2c2d30;
+  --popover-foreground: #ececea;
+  --primary: #0670d4;
+  --primary-hover: #0560b8;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2c30;
+  --secondary-foreground: #ececea;
+  --muted: #2a2c30;
+  --muted-foreground: #a3a4a6;
+  --accent: #2a2c30;
+  --accent-foreground: #ececea;
+  --destructive: #ef6b7e;
+  --border: #34363a;
+  --border-strong: #45474c;
+  --input: #74767b;
+  --ring: #5aaeff;
+  --link: #5aaeff;
+  --link-hover: #8cc6ff;
+
+  --allow: #3fa77a;
+  --allow-foreground: #0f1a14;
+  --allow-subtle: #1b2c26;
+  --allow-line: #2d5c49;
+  --review: #e0a43a;
+  --review-foreground: #1e1f21;
+  --review-subtle: #352c1c;
+  --review-line: #755b2c;
+  --block: #ef6b7e;
+  --block-foreground: #1f0a0e;
+  --block-subtle: #372327;
+  --block-line: #7c414b;
+
+  --sidebar: #1a1b1d;
+  --sidebar-foreground: #a3a4a6;
+  --sidebar-primary: #2a2c30;
+  --sidebar-primary-foreground: #ececea;
+  --sidebar-accent: #26272a;
+  --sidebar-accent-foreground: #ececea;
+  --sidebar-border: #2c2d30;
+  --sidebar-ring: #5aaeff;
+
+  --chart-1: #5aaeff;
+  --chart-2: #3fa77a;
+  --chart-3: #e0a43a;
+  --chart-4: #ef6b7e;
+  --chart-5: #a3a4a6;
+}
+
+/* Decision utilities: text, subtle fill and border in one class. Use these for chips, banners and table cells. */
+@utility decision-allow {
+  color: var(--allow);
+  background-color: var(--allow-subtle);
+  border-color: var(--allow-line);
+}
+
+@utility decision-review {
+  color: var(--review);
+  background-color: var(--review-subtle);
+  border-color: var(--review-line);
+}
+
+@utility decision-block {
+  color: var(--block);
+  background-color: var(--block-subtle);
+  border-color: var(--block-line);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
-    background-image: radial-gradient(circle at 78% -10%, rgb(35 149 255 / 0.14), transparent 32rem);
-    min-height: 100vh;
-  }
+
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
   }
-}
 
-@keyframes sluice-template-flow {
-  0% {
-    border-color: rgb(35 149 255 / 0.2);
-    box-shadow: 0 0 0 0 rgb(35 149 255 / 0);
+  body {
+    @apply bg-background text-base text-foreground antialiased;
+    min-height: 100vh;
   }
-  45% {
-    border-color: rgb(35 149 255 / 0.7);
-    box-shadow: 0 0 0 3px rgb(35 149 255 / 0.12), 10px 0 28px rgb(21 208 255 / 0.08);
-  }
-  100% {
-    border-color: transparent;
-    box-shadow: 0 0 0 0 rgb(35 149 255 / 0);
-  }
-}
 
-.sluice-template-settle {
-  animation: sluice-template-flow 700ms ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+  /* Counts and tables line up digit for digit. */
+  table,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
   }
-  .sluice-template-settle {
-    animation: none !important;
-  }
-}
 
-@layer base {
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-mono;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--ring) 35%, transparent);
+  }
+
+  /* One focus ring for everything interactive, in the link colour. Components do not remove it. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   a[href],
   button:not(:disabled),
   select:not(:disabled),
@@ -174,6 +320,25 @@
   }
 }
 
+@keyframes sluice-template-flow {
+  0% {
+    border-color: color-mix(in srgb, var(--ring) 20%, transparent);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  45% {
+    border-color: color-mix(in srgb, var(--ring) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 14%, transparent);
+  }
+  100% {
+    border-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.sluice-template-settle {
+  animation: sluice-template-flow 700ms ease-out both;
+}
+
 .sluice-flow-mark {
   display: inline-flex;
   align-items: center;
@@ -189,7 +354,7 @@
   width: 3px;
   height: 10px;
   border-radius: 999px;
-  background: linear-gradient(to bottom, var(--primary), var(--status-success));
+  background: var(--muted-foreground);
   animation: sluice-flow-pulse 900ms ease-in-out infinite;
 }
 
@@ -214,7 +379,19 @@
   to { transform: rotate(360deg); }
 }
 
+/* Reduced motion: no animation or transition anywhere, and the indicators that moved are shown still. */
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .sluice-template-settle {
+    animation: none !important;
+  }
+
   .sluice-flow-mark > span {
     animation: none;
     opacity: 0.8;
