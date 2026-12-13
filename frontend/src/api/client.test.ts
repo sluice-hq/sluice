@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, BASE_URL, fetchApi } from '@/api/client';
+import { ApiError, BASE_URL, fetchApi, mergeHeaders } from '@/api/client';
 
 const fetchMock = vi.fn();
 
@@ -56,10 +56,41 @@ describe('fetchApi request', () => {
     });
   });
 
-  it('QUIRK: a Headers instance passed as options.headers is silently dropped by the object spread', async () => {
+  it('merges a Headers instance passed as options.headers', async () => {
     respond('{}');
-    await fetchApi('/x', { headers: new Headers({ 'Idempotency-Key': 'lost' }) });
-    expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'Content-Type': 'application/json' });
+    await fetchApi('/x', { method: 'POST', headers: new Headers({ 'Idempotency-Key': 'k2' }) });
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      'Content-Type': 'application/json', 'X-Sluice-CSRF': 'csrf-token', 'idempotency-key': 'k2',
+    });
+  });
+
+  it('merges an array of header pairs passed as options.headers', async () => {
+    respond('{}');
+    await fetchApi('/x', { method: 'POST', headers: [['Idempotency-Key', 'k3'], ['Accept', 'application/json']] });
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      'Content-Type': 'application/json', 'X-Sluice-CSRF': 'csrf-token', 'Idempotency-Key': 'k3', Accept: 'application/json',
+    });
+  });
+
+  it('lets a caller override a default header whatever the casing or the form', async () => {
+    respond('{}');
+    await fetchApi('/x', { headers: new Headers({ 'content-type': 'text/plain' }) });
+    respond('{}');
+    await fetchApi('/x', { headers: [['CONTENT-TYPE', 'text/csv']] });
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'content-type': 'text/plain' });
+    expect(fetchMock.mock.calls[1][1].headers).toEqual({ 'CONTENT-TYPE': 'text/csv' });
+  });
+});
+
+describe('mergeHeaders', () => {
+  it('ignores missing sources and later sources win', () => {
+    expect(mergeHeaders(undefined, { A: '1', B: '2' }, undefined, { a: '3' })).toEqual({ B: '2', a: '3' });
+  });
+
+  it('treats the three header forms alike', () => {
+    expect(mergeHeaders({ 'X-A': '1' })).toEqual({ 'X-A': '1' });
+    expect(mergeHeaders(new Headers({ 'X-A': '1' }))).toEqual({ 'x-a': '1' });
+    expect(mergeHeaders([['X-A', '1']])).toEqual({ 'X-A': '1' });
   });
 });
 

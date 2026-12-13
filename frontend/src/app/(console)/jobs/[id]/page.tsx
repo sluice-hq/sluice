@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { pauseWhenHidden } from '@/lib/polling';
 import { getRun } from '@/api/runs';
 import type { Asset, RunDetails } from '@/api/types';
 import { StatusBadge } from '@/components/domain/StatusBadge';
@@ -61,6 +62,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
       // Keep the UX-07 safeguard: a completed run remains live until its output is visible.
       return currentRun.status === 'COMPLETED' && currentRun.outputs.length > 0 ? false : 2000;
     },
+    ...pauseWhenHidden,
   });
 
   useJobEvents(run?.id, run?.status);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { pauseWhenHidden } from '@/lib/polling';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { getAssets, type AssetFilters } from '@/api/assets';
@@ -35,6 +36,7 @@ export default function AssetsPage() {
     queryKey: ['assets', page, pageSize, filterQuery],
     queryFn: () => getAssets(page, pageSize, filters),
     refetchInterval: (query) => query.state.data?.content.some((asset) => asset.uploadStatus === 'PENDING') ? 3000 : false,
+    ...pauseWhenHidden,
   });
 
   const navigate = (params: URLSearchParams) => {

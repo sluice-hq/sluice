@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CSRF_COOKIE, CSRF_HEADER, csrfFetch, csrfHeaders } from '@/lib/csrf';
+import { CSRF_COOKIE, CSRF_HEADER, csrfFetch, csrfHeaders, hasSessionHint } from '@/lib/csrf';
 
 function setCookies(...cookies: string[]) {
   // jsdom keeps one cookie per assignment; expire everything first so tests are isolated.
@@ -97,5 +97,16 @@ describe('csrfFetch', () => {
     setCookies();
     await csrfFetch('/x', { method: 'POST' });
     expect(sentHeaders().has('X-Sluice-CSRF')).toBe(false);
+  });
+});
+
+describe('hasSessionHint', () => {
+  afterEach(() => setCookies());
+
+  it('is true only while the CSRF cookie is present', () => {
+    setCookies('other=1');
+    expect(hasSessionHint()).toBe(false);
+    setCookies('sluice_csrf=token-123');
+    expect(hasSessionHint()).toBe(true);
   });
 });

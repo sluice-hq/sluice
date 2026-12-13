@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, Circle, KeyRound, Rocket, Workflow } from 'lucide-react';
 import { listApiKeys } from '@/api/identity';
 import { getPublishedPipelines } from '@/api/pipelines';
-import { getDashboardOverview } from '@/api/dashboard';
+import { useDashboardOverview } from '@/hooks/useDashboardOverview';
 
 interface Session {
   projects: Array<{ id: string; name: string }>;
@@ -28,7 +28,7 @@ export function OnboardingChecklist() {
     enabled: Boolean(projectId),
   });
   const pipelinesQuery = useQuery({ queryKey: ['published-pipelines', projectId], queryFn: getPublishedPipelines, enabled: Boolean(projectId) });
-  const runsQuery = useQuery({ queryKey: ['dashboard', 'onboarding', projectId], queryFn: getDashboardOverview, enabled: Boolean(projectId) });
+  const runsQuery = useDashboardOverview({ enabled: Boolean(projectId) });
 
   const loading = sessionQuery.isLoading || keysQuery.isLoading || pipelinesQuery.isLoading || runsQuery.isLoading;
   const failed = sessionQuery.isError || keysQuery.isError || pipelinesQuery.isError || runsQuery.isError;

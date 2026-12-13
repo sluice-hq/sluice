@@ -102,6 +102,39 @@ describe('backendResponseHeaders', () => {
   });
 });
 
+describe('proxiedResponseHeaders', () => {
+  it('passes only the safe headers and defaults the content type to JSON', async () => {
+    const { proxiedResponseHeaders } = await load();
+    const headers = proxiedResponseHeaders(new Response('', { headers: {
+      'Retry-After': '30', 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="a.png"',
+      ETag: '"abc"', 'X-Request-Id': 'req-1', 'Set-Cookie': 'a=b', 'X-Powered-By': 'spring', 'Content-Type': 'image/png',
+    } }));
+    expect(Object.fromEntries(headers)).toEqual({
+      'content-type': 'image/png', 'retry-after': '30', 'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="a.png"', etag: '"abc"', 'x-request-id': 'req-1',
+    });
+    expect(proxiedResponseHeaders(new Response(null)).get('content-type')).toBe('application/json');
+  });
+
+  it('points a Location on the API host back at the dashboard proxy', async () => {
+    const { proxiedResponseHeaders } = await load({ API_BASE_URL: 'http://api:8080/api/v1' });
+    expect(proxiedResponseHeaders(new Response(null, { headers: { Location: 'http://api:8080/api/v1/pipelines/p1' } })).get('location'))
+      .toBe('/api/backend/pipelines/p1');
+    expect(proxiedResponseHeaders(new Response(null, { headers: { Location: 'https://elsewhere.example/x' } })).get('location'))
+      .toBe('https://elsewhere.example/x');
+  });
+});
+
+describe('upstreamUnavailable', () => {
+  it('is a 502 problem document', async () => {
+    const { upstreamUnavailable } = await load();
+    const response = upstreamUnavailable();
+    expect(response.status).toBe(502);
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    await expect(response.json()).resolves.toMatchObject({ status: 502, code: 'upstream_unavailable' });
+  });
+});
+
 describe('readBackendError', () => {
   it('returns parsed JSON, wraps plain text, and supplies a default for an empty body', async () => {
     const { readBackendError } = await load();

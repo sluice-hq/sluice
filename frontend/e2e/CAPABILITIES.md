@@ -60,6 +60,7 @@ out, every console route must end on `/login`.
 | Rate limit with and without Retry-After | public-auth-states | tells the user how long to wait when rate limited; says to wait when rate limited without a Retry-After header |
 | Failed send reported | public-auth-states | reports a failed send |
 | Verification requested after sign-up | golden | verification step |
+| Signed-in address prefilled, and a way to sign out | - | Gap: needs a signed-in account that still requires verification; the local stack runs with verification off. Unit-tested in `src/app/(auth)/verify-email/page.test.tsx` |
 
 ### `/verify-email/confirm`
 
@@ -200,8 +201,9 @@ out, every console route must end on `/login`.
 | JSON and Form views edit one definition; invalid JSON blocks the switch | pipelines | the JSON editor and the form edit the same definition, and bad JSON blocks the switch back |
 | Step whose release is not enabled is flagged | pipelines | a step whose release is not enabled for the project is flagged and cannot be published |
 | Published pipeline opens read-only with version history | pipelines | an existing published pipeline opens read-only with its version history and no draft to publish |
-| Validate reports problems by path; publishing an invalid draft is refused | pipelines | validating a draft with an invalid configuration reports the problems by path, and publishing it is refused |
-| Slug fixed in the form; conflicting save is reported and keeps the draft | pipelines | the form fixes the slug, and a save that conflicts is reported without discarding the draft |
+| Validate reports problems by path; Publish stays disabled until a later validation passes | pipelines | validating a draft with an invalid configuration reports the problems by path, and Publish stays disabled until it validates again |
+| Slug derived from the name and editable; conflicting save is reported and keeps the draft | pipelines | a new pipeline derives its slug from its name, the slug stays editable, and a conflicting save is reported without discarding the draft |
+| Slug steps aside for one already in use | pipelines | the slug of a new pipeline steps aside for one that already exists |
 | "New pipeline" resets the editor | pipelines | "New pipeline" resets the editor after a pipeline was opened |
 | Search and state filter | pipelines | the search and state filters list the matching pipelines and report no match |
 | Arrive from Processor Market | pipelines | the processor picker opens from the Processor Market link for the selected release |
@@ -283,7 +285,3 @@ These are facts about the current UI. The tests describe what exists and do not 
   expected counts are pinned in `a11y-baseline.json`.
 - axe violations recorded in `a11y-baseline.json` are accepted as the current state; the check fails only on
   new ones.
-- Publishing a draft whose validation failed is still offered after "Validate" reports issues. The API refuses
-  it (`Pipeline validation failed.`), so no invalid pipeline is published, but the button is not disabled.
-- The pipeline form fixes the slug to `my-pipeline`; a second new pipeline in a project conflicts unless
-  the slug is changed in the JSON editor.

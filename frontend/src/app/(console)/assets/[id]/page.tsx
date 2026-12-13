@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { pauseWhenHidden } from '@/lib/polling';
 import { getAsset } from '@/api/assets';
 import { StatusBadge } from '@/components/domain/StatusBadge';
 import { EmptyState } from '@/components/domain/EmptyState';
@@ -17,6 +18,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
     queryKey: ['asset', resolvedParams.id],
     queryFn: () => getAsset(resolvedParams.id),
     refetchInterval: (query) => (query.state.data?.uploadStatus === 'PENDING' ? 3000 : false),
+    ...pauseWhenHidden,
   });
   const isCompleted = asset?.uploadStatus === 'COMPLETED';
 
