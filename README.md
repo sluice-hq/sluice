@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/public/logo-4.png" width="200" alt="Sluice logo">
+  <img src="frontend/public/sluice-mark.svg" width="200" alt="Sluice logo">
 </p>
 
 <h1 align="center">Sluice</h1>
