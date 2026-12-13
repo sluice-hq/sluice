@@ -217,6 +217,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   expect(csrfToken).toBeTruthy();
 
   const catalogFailurePage = await context.newPage();
+  await skipServerPrefetch(catalogFailurePage);
   await catalogFailurePage.route('**/api/backend/projects/*/processor-releases', async (route) => {
     await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Catalog unavailable' }) });
   });
@@ -267,9 +268,10 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.getByRole('article')).toHaveCount(7);
 
   const resizeCard = page.getByRole('article').filter({ hasText: 'Image Resize' });
-  await expect(resizeCard).toContainText('Recommended · v2.0.0');
+  await expect(resizeCard).toContainText('Recommended v2.0.0');
   await expect(resizeCard.getByText('Accepts')).toBeVisible();
   await expect(resizeCard).toContainText('image/jpeg');
+  await resizeCard.getByText('Details', { exact: true }).click();
   await expect(resizeCard.getByRole('heading', { name: 'Pipeline step example' })).toBeVisible();
   await expect(resizeCard.locator('pre')).toContainText('"processor": "resize"');
   await expect(resizeCard.locator('pre')).toContainText('"config": {}');
@@ -295,12 +297,12 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await processorPicker.click();
   const enabledReleaseOptions = page.getByRole('listbox', { name: 'Enabled processor releases' }).getByRole('option');
   await expect(enabledReleaseOptions).toHaveCount(4);
-  await expect(enabledReleaseOptions.first()).toContainText('WebP Encoder · v2.0.0');
+  await expect(enabledReleaseOptions.first()).toContainText('WebP Encoder v2.0.0');
   await expect(page.getByRole('listbox', { name: 'Enabled processor releases' })).not.toContainText('SHA-256 Checksum');
   const processorSearch = page.getByRole('combobox', { name: 'Search enabled processor releases' });
   await processorSearch.press('ArrowDown');
   await processorSearch.press('Enter');
-  await expect(processorPicker).toContainText('Content Safety · v1.0.0');
+  await expect(processorPicker).toContainText('Content Safety v1.0.0');
   await page.getByLabel('Name').fill(pipelineName);
   const webpTemplate = page.getByRole('button', { name: /WebP delivery.*Validate MIME.*Encode WebP/ });
   const resizeTemplate = page.getByRole('button', { name: /Resize \+ WebP.*Validate MIME.*Resize image.*Encode WebP/ });
@@ -313,7 +315,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(resizeTemplateDialog).toContainText('MIME Validation → Image Resize → WebP Encoder');
   await resizeTemplateDialog.press('Escape');
   await expect(resizeTemplate).toBeFocused();
-  await expect(processorPicker).toContainText('Content Safety · v1.0.0');
+  await expect(processorPicker).toContainText('Content Safety v1.0.0');
   const templateStatus = page.getByRole('status').filter({ hasText: /Template applied:|Kept the current pipeline steps/ });
   await expect(templateStatus).toContainText('Resize + WebP was not applied.');
   await resizeTemplate.click();

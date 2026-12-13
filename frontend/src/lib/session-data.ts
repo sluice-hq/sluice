@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { API_URL, PROJECT_COOKIE, SESSION_COOKIE, getPublicApiUrl, readBackendError, serverAuthHeaders } from '@/lib/server-session';
 
 export type SessionResult =
@@ -28,9 +29,14 @@ export async function readSession(signal?: AbortSignal): Promise<SessionResult> 
 // Same limit as the data prefetch: a slow API must not hold the frame.
 const SERVER_SESSION_TIMEOUT_MS = 3000;
 
-/** Query function for the server prefetch of ['session']; a failure leaves the browser to fetch it. */
-export async function serverSession() {
+// One read per request, shared by the layout and by a page that needs the selected project to prefetch its data.
+const readOncePerRequest = cache(async () => {
   const result = await readSession(AbortSignal.timeout(SERVER_SESSION_TIMEOUT_MS));
   if (!result.ok) throw new Error(`Session unavailable (${result.status})`);
   return result.body;
+});
+
+/** Query function for the server prefetch of ['session']; a failure leaves the browser to fetch it. */
+export async function serverSession() {
+  return readOncePerRequest();
 }

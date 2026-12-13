@@ -203,10 +203,10 @@ out, every console route must end on `/login`.
 | Blank editor, starter templates, Validate and Publish disabled | pipelines | opens on a blank pipeline with starter templates for the enabled processors |
 | Template applied to an empty pipeline, then move up, move down, remove step, add ordered step | pipelines | a template can be applied to an empty pipeline without confirmation, then steps edited in the form |
 | Template confirmation dialog (keep, replace) | golden | template steps |
-| Processor contract shown, incompatible predecessor warned | pipelines | the selected processor shows its contract and warns when the previous output is incompatible |
+| Processor release facts shown, incompatible predecessor warned (alert in the step; the flow strip also flags it) | pipelines | the selected processor shows its contract and warns when the previous output is incompatible |
 | JSON and Form views edit one definition; invalid JSON blocks the switch | pipelines | the JSON editor and the form edit the same definition, and bad JSON blocks the switch back |
 | Step whose release is not enabled is flagged | pipelines | a step whose release is not enabled for the project is flagged and cannot be published |
-| Published pipeline opens read-only with version history | pipelines | an existing published pipeline opens read-only with its version history and no draft to publish |
+| Published pipeline opens read-only with its version history list (version, state, stable) | pipelines | an existing published pipeline opens read-only with its version history and no draft to publish |
 | Validate reports problems by path; Publish stays disabled until a later validation passes | pipelines | validating a draft with an invalid configuration reports the problems by path, and Publish stays disabled until it validates again |
 | Slug derived from the name and editable; conflicting save is reported and keeps the draft | pipelines | a new pipeline derives its slug from its name, the slug stays editable, and a conflicting save is reported without discarding the draft |
 | Slug steps aside for one already in use | pipelines | the slug of a new pipeline steps aside for one that already exists |
@@ -221,8 +221,8 @@ out, every console route must end on `/login`.
 
 | Capability | Spec | Test |
 | --- | --- | --- |
-| Every processor with its facts upfront | processors | shows every processor with the facts upfront |
-| Category filter, chip, shareable URL | processors | the category filter narrows the market, shows a chip, and is shareable by URL |
+| Every processor with its essentials upfront (accepts, produces, enabled) and contract, budgets, config, step example and release notes under Details | processors | shows every processor with the essentials upfront and the rest under Details |
+| Category filter, applied-filter chip, shareable URL | processors | the category filter narrows the market, shows a chip, and is shareable by URL |
 | Accepted-input filter | processors | the accepted-input filter keeps only processors that accept that type |
 | Search and category combine; reset | processors | search and category combine and reset together |
 | Sort | processors | sorting by name orders the processors alphabetically within each category group |
