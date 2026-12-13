@@ -11,9 +11,12 @@ import {
   validatePipeline, type PipelineDefinition, type PipelineSummary, type ValidationReport,
 } from '@/api/pipelines';
 import { Button } from '@/components/ui/button';
+import { cleanSlugInput, slugFromName, uniqueSlug } from '@/lib/slug';
+
+const DEFAULT_NAME = 'My pipeline';
 
 const emptyDefinition: PipelineDefinition = {
-  schemaVersion: '1', slug: 'my-pipeline',
+  schemaVersion: '1', slug: slugFromName(DEFAULT_NAME),
   input: { kind: 'image', mimeTypes: ['image/jpeg', 'image/png'], maxBytes: 50000000, maxPixels: 40000000 },
   steps: [],
   limits: { maxSteps: 10, timeoutSeconds: 90, maxOutputBytes: 50000000 },
@@ -63,7 +66,7 @@ export default function PipelinesPage() {
   const [selected, setSelected] = useState('');
   const [pipelineSearch, setPipelineSearch] = useState('');
   const [pipelineState, setPipelineState] = useState<PipelineStateFilter>('all');
-  const [name, setName] = useState('My pipeline');
+  const [name, setName] = useState(DEFAULT_NAME);
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'form' | 'json'>('form');
   const [definition, setDefinition] = useState<PipelineDefinition>(emptyDefinition);
@@ -72,10 +75,14 @@ export default function PipelinesPage() {
   const [message, setMessage] = useState('');
   const [busyAction, setBusyAction] = useState<PipelineAction | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(false);
+  // Set by a failed Validate; only a later passing Validate clears it, so editing alone never re-enables Publish.
+  const [validationFailed, setValidationFailed] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const hydratedPipeline = useRef<string | null>(null);
   const appliedMarketRelease = useRef('');
   const { data: pipelineList = [] } = useQuery({ queryKey: ['pipelines'], queryFn: listPipelines });
+  const takenSlugs = useMemo(() => pipelineList.map((item) => item.slug), [pipelineList]);
   const visiblePipelines = useMemo(() => {
     const query = pipelineSearch.trim().toLowerCase();
     return pipelineList
@@ -102,6 +109,7 @@ export default function PipelinesPage() {
     setDefinition(editable.definition);
     setJson(JSON.stringify(editable.definition, null, 2));
     setReport(editable.validation);
+    setValidationFailed(editable.validation?.valid === false);
     setName(detail.pipeline.name);
     setDescription(detail.pipeline.description ?? '');
     setDirty(false);
@@ -131,6 +139,38 @@ export default function PipelinesPage() {
     appliedMarketRelease.current = key;
   }, [definition, enabledKeys, processorMap, searchParams]);
 
+  // A new pipeline's slug follows its name until the user edits the slug, and steps aside for slugs already in use.
+  useEffect(() => {
+    if (selected || slugEdited || dirty) return;
+    const slug = uniqueSlug(slugFromName(name), takenSlugs);
+    if (slug === definition.slug) return;
+    const next = { ...definition, slug };
+    setDefinition(next);
+    setJson(JSON.stringify(next, null, 2));
+  }, [definition, dirty, name, selected, slugEdited, takenSlugs]);
+
+  function changeName(next: string) {
+    setName(next); setDirty(true);
+    if (slugEdited) return;
+    const slug = uniqueSlug(slugFromName(next), takenSlugs);
+    if (mode === 'json') {
+      try {
+        const parsed = JSON.parse(json) as PipelineDefinition;
+        setDefinition({ ...definition, slug });
+        setJson(JSON.stringify({ ...parsed, slug }, null, 2));
+      } catch { /* The JSON is mid-edit; the slug is read from it when it is next valid. */ }
+    } else {
+      update({ ...definition, slug });
+    }
+  }
+  function changeSlug(next: string) { setSlugEdited(true); update({ ...definition, slug: next }); }
+  function changeJson(next: string) {
+    setJson(next); setReport(null); setDirty(true);
+    try {
+      const slug = (JSON.parse(next) as { slug?: unknown }).slug;
+      if (typeof slug === 'string' && slug !== definition.slug) setSlugEdited(true);
+    } catch { /* Not valid yet. */ }
+  }
   function update(next: PipelineDefinition) { setDefinition(next); setJson(JSON.stringify(next, null, 2)); setReport(null); setDirty(true); }
   function updateStep(index: number, patch: Record<string, unknown>) {
     update({ ...definition, steps: definition.steps.map((step, i) => i === index ? { ...step, ...patch } : step) });
@@ -138,11 +178,11 @@ export default function PipelinesPage() {
   function selectPipeline(next: string) {
     if (next === selected) return;
     if (dirty && !window.confirm('Discard your unsaved pipeline changes?')) return;
-    setConfirmPublish(false); setMessage(''); setReport(null); setSelected(next);
+    setConfirmPublish(false); setMessage(''); setReport(null); setValidationFailed(false); setSlugEdited(false); setSelected(next);
     hydratedPipeline.current = null;
     if (!next) {
       setDefinition(emptyDefinition); setJson(JSON.stringify(emptyDefinition, null, 2));
-      setName('My pipeline'); setDescription(''); setDirty(false);
+      setName(DEFAULT_NAME); setDescription(''); setDirty(false);
     }
   }
   function switchMode(next: 'form' | 'json') {
@@ -168,10 +208,11 @@ export default function PipelinesPage() {
         setMessage('Draft saved.');
       } else if (action === 'validate') {
         if (!selected) throw new Error('Save the pipeline before validating it.');
-        const result = await validatePipeline(selected, current); setReport(result);
+        const result = await validatePipeline(selected, current); setReport(result); setValidationFailed(!result.valid);
         setMessage(result.valid ? 'Pipeline is valid and ready to publish.' : 'Validation found issues.');
       } else {
         if (!selected || !detail?.draft) throw new Error('Save a draft before publishing.');
+        if (validationFailed) throw new Error('Fix the validation issues and validate again before publishing.');
         await publishPipeline(selected, detail.draft.revision); setMessage('Published an immutable version. The first publish becomes stable.');
         setConfirmPublish(false); setDirty(false);
       }
@@ -202,11 +243,11 @@ export default function PipelinesPage() {
         {pipelineList.length === 0 && <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">No pipelines yet.</p>}
       </aside>
       <section className="space-y-5 rounded-xl border border-border bg-card p-5">
-        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Name<input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} disabled={!!selected} className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Name<input value={name} onChange={(e) => changeName(e.target.value)} disabled={!!selected} className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label>
           <label className="text-sm">Description<input value={description} onChange={(e) => { setDescription(e.target.value); setDirty(true); }} disabled={!!selected} className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label></div>
         <div className="flex gap-2" role="group" aria-label="Pipeline editor mode"><Button type="button" size="sm" variant={mode === 'form' ? 'default' : 'outline'} aria-pressed={mode === 'form'} onClick={() => switchMode('form')}>Form</Button><Button type="button" size="sm" variant={mode === 'json' ? 'default' : 'outline'} aria-pressed={mode === 'json'} onClick={() => switchMode('json')}>JSON</Button></div>
-        {mode === 'json' ? <textarea aria-label="Canonical pipeline JSON" value={json} onChange={(e) => { setJson(e.target.value); setReport(null); setDirty(true); }} className="min-h-[520px] w-full rounded-md border border-border bg-background p-4 font-mono text-sm" />
-          : <FormEditor definition={definition} processors={enabledProcessors} processorMap={processorMap} releasesReady={projectReleasesReady} dirty={dirty} update={update} updateStep={updateStep} />}
+        {mode === 'json' ? <textarea aria-label="Canonical pipeline JSON" value={json} onChange={(e) => changeJson(e.target.value)} className="min-h-[520px] w-full rounded-md border border-border bg-background p-4 font-mono text-sm" />
+          : <FormEditor definition={definition} processors={enabledProcessors} processorMap={processorMap} releasesReady={projectReleasesReady} dirty={dirty} slugLocked={!!selected} onSlugChange={changeSlug} update={update} updateStep={updateStep} />}
         {!!projectId && projectReleasesQuery.isLoading && <p role="status" className="rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">Loading enabled processor releases…</p>}
         {!!projectId && projectReleasesQuery.isError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">Enabled processor releases could not be loaded. Existing draft step availability cannot be checked until the catalog is available.</p>}
         {unavailableSteps.length > 0 && <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{unavailableSteps.length} step release(s) are not enabled for this project. Existing published pipelines remain valid, but this draft cannot be published until those exact releases are enabled or replaced. <Link href="/processors" className="font-medium text-primary hover:underline">Open Processor Market</Link></p>}
@@ -215,16 +256,16 @@ export default function PipelinesPage() {
         {message && <p role="status" className="rounded-md border border-border bg-background p-3 text-sm">{message}</p>}
         {dirty && <p className="text-xs text-amber-300">Unsaved changes. Save and validate before publishing.</p>}
         {confirmPublish && <div role="alertdialog" aria-label="Confirm pipeline publication" className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm"><p className="font-medium">Publish an immutable pipeline version?</p><p className="mt-1 text-muted-foreground">Published definitions cannot be edited. Save any final changes first.</p><div className="mt-3 flex gap-2"><Button type="button" disabled={busy} aria-busy={busyAction === 'publish'} onClick={() => act('publish')} className="bg-emerald-600 text-white hover:bg-emerald-500">{busyAction === 'publish' ? 'Publishing…' : 'Confirm publish'}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmPublish(false)}>Cancel</Button></div></div>}
-        <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} aria-busy={busyAction === 'save'} onClick={() => act('save')}>{busyAction === 'save' ? 'Saving…' : 'Save draft'}</Button><Button type="button" variant="outline" disabled={busy || !selected} aria-busy={busyAction === 'validate'} onClick={() => act('validate')}>{busyAction === 'validate' ? 'Validating…' : 'Validate'}</Button><Button type="button" variant="outline" disabled={busy || !detail?.draft || dirty} onClick={() => setConfirmPublish(true)} className="border-emerald-500/50 text-emerald-200 hover:bg-emerald-500/10">Publish immutable version</Button></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} aria-busy={busyAction === 'save'} onClick={() => act('save')}>{busyAction === 'save' ? 'Saving…' : 'Save draft'}</Button><Button type="button" variant="outline" disabled={busy || !selected} aria-busy={busyAction === 'validate'} onClick={() => act('validate')}>{busyAction === 'validate' ? 'Validating…' : 'Validate'}</Button><Button type="button" variant="outline" disabled={busy || !detail?.draft || dirty || validationFailed} onClick={() => setConfirmPublish(true)} className="border-emerald-500/50 text-emerald-200 hover:bg-emerald-500/10">Publish immutable version</Button></div>
         {!!selected && <div><h2 className="font-semibold">Version history</h2><div className="mt-2 flex flex-wrap gap-2">{history.map((item) => <span key={item.id} className="rounded border border-border px-2 py-1 text-xs">v{item.versionNumber} {item.status}{detail?.pipeline.stableVersion === item.versionNumber ? ' · stable' : ''}</span>)}</div></div>}
       </section>
     </div>
   </div>;
 }
 
-function FormEditor({ definition, processors, processorMap, releasesReady, dirty, update, updateStep }: {
+function FormEditor({ definition, processors, processorMap, releasesReady, dirty, slugLocked, onSlugChange, update, updateStep }: {
   definition: PipelineDefinition; processors: ProcessorContract[]; processorMap: Map<string, ProcessorContract>;
-  releasesReady: boolean; dirty: boolean;
+  releasesReady: boolean; dirty: boolean; slugLocked: boolean; onSlugChange: (slug: string) => void;
   update: (next: PipelineDefinition) => void; updateStep: (index: number, patch: Record<string, unknown>) => void;
 }) {
   const [pendingTemplate, setPendingTemplate] = useState<StarterTemplate | null>(null);
@@ -288,7 +329,7 @@ function FormEditor({ definition, processors, processorMap, releasesReady, dirty
   }
 
   return <div className="space-y-4">
-    <label className="block text-sm">Pipeline slug<input value={definition.slug} disabled className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label>
+    <label className="block text-sm">Pipeline slug<input value={definition.slug} disabled={slugLocked} onChange={(e) => onSlugChange(cleanSlugInput(e.target.value))} className="mt-1 w-full rounded-md border border-border bg-background p-2" /></label>
     {processors.length > 0 ? <section aria-labelledby="starter-templates-heading" className="rounded-lg border border-border bg-background/40 p-4"><h2 id="starter-templates-heading" className="text-sm font-medium">Starter templates</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Choose a complete flow built only from releases enabled for this project. The selected template follows the current ordered processor steps.</p><div className="mt-3 grid gap-3 sm:grid-cols-2">{STARTER_TEMPLATES.map((template) => {
       const selected = activeTemplate?.id === template.id;
       return <Button key={template.id} ref={(node) => { if (node) templateButtonRefs.current.set(template.id, node); else templateButtonRefs.current.delete(template.id); }} type="button" variant={selected ? 'default' : 'outline'} disabled={!canUseTemplate(template.slugs)} aria-pressed={selected} onClick={() => chooseTemplate(template)} className={`h-auto min-h-24 w-full items-start justify-start whitespace-normal p-3 text-left ${selected ? 'shadow-[0_10px_28px_rgb(35_149_255_/_0.2)]' : ''}`}>

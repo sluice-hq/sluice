@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { pauseWhenHidden } from '@/lib/polling';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRuns } from '@/api/runs';
 import type { RunDetails } from '@/api/types';
@@ -43,6 +44,7 @@ export default function JobsPage() {
     queryKey: ['runs', page, 20, filters],
     queryFn: () => getRuns(page, 20, filters),
     refetchInterval: (query) => query.state.data?.content.some((run) => !terminalStatuses.has(run.status)) ? 2000 : false,
+    ...pauseWhenHidden,
   });
 
   if (error) {

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { API_URL, getInternalStorageUrl, readBackendError, serverAuthHeaders } from '@/lib/server-session';
+import { API_URL, getInternalStorageUrl, readBackendError, serverAuthHeaders, upstreamUnavailable } from '@/lib/server-session';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -9,11 +9,21 @@ function contentDisposition(filename: string, inline: boolean): string {
 }
 
 export async function GET(request: Request, context: RouteContext) {
+  try {
+    return await download(request, context);
+  } catch {
+    // An aborted request has no one left to answer; anything else means the API or storage did not respond.
+    return request.signal.aborted ? new NextResponse(null, { status: 499 }) : upstreamUnavailable();
+  }
+}
+
+async function download(request: Request, context: RouteContext) {
+  const { signal } = request;
   const { id } = await context.params;
   const auth = await serverAuthHeaders();
   const [assetResponse, linkResponse] = await Promise.all([
-    fetch(`${API_URL}/assets/${encodeURIComponent(id)}`, { headers: auth, cache: 'no-store' }),
-    fetch(`${API_URL}/assets/${encodeURIComponent(id)}/download`, { headers: auth, cache: 'no-store' }),
+    fetch(`${API_URL}/assets/${encodeURIComponent(id)}`, { headers: auth, cache: 'no-store', signal }),
+    fetch(`${API_URL}/assets/${encodeURIComponent(id)}/download`, { headers: auth, cache: 'no-store', signal }),
   ]);
   if (!assetResponse.ok) return NextResponse.json(await readBackendError(assetResponse), { status: assetResponse.status });
   if (!linkResponse.ok) return NextResponse.json(await readBackendError(linkResponse), { status: linkResponse.status });
@@ -24,7 +34,7 @@ export async function GET(request: Request, context: RouteContext) {
     return NextResponse.json({ detail: 'The output download response was incomplete.' }, { status: 502 });
   }
 
-  const downloadResponse = await fetch(getInternalStorageUrl(link.downloadUrl), { cache: 'no-store' });
+  const downloadResponse = await fetch(getInternalStorageUrl(link.downloadUrl), { cache: 'no-store', signal });
   if (!downloadResponse.ok || !downloadResponse.body) {
     return NextResponse.json({ detail: 'The output could not be downloaded from storage.' }, { status: 502 });
   }

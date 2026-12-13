@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, BadgeCheck, Boxes, Braces, CheckCircle2, ShieldCheck, Sparkles, Workflow } from 'lucide-react';
 import { SluiceBrand } from '@/components/brand/SluiceBrand';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/utils';
 
 const proof = [

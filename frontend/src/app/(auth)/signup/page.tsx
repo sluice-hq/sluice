@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AuthShell, PasswordInput } from '@/components/auth/AuthShell';
+import { navigateWithReload } from '@/lib/navigation';
 
 type SignupFields = {
   email: string;
@@ -71,7 +71,6 @@ async function responseBody(response: Response): Promise<unknown> {
 }
 
 export default function SignupPage() {
-  const router = useRouter();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [alert, setAlert] = useState('');
   const [busy, setBusy] = useState(false);
@@ -115,8 +114,7 @@ export default function SignupPage() {
         return;
       }
 
-      router.replace(`/verify-email?email=${encodeURIComponent(fields.email)}`);
-      router.refresh();
+      navigateWithReload(`/verify-email?email=${encodeURIComponent(fields.email)}`);
     } catch {
       setAlert('We could not reach Sluice. Check your connection and try again.');
     } finally {
