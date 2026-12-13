@@ -76,7 +76,7 @@ export default function SettingsPage() {
   const statusMessage = error || pendingMessage || message;
 
   return <div className="max-w-4xl space-y-8">
-    <header><h1 className="text-2xl font-bold">Developer settings</h1><p className="mt-1 text-muted-foreground">Manage projects and application credentials.</p></header>
+    <header><h1 className="text-2xl font-bold">Settings</h1></header>
     {statusMessage && <ActionStatus kind={error ? 'error' : pending ? 'pending' : 'success'} message={statusMessage} />}
 
     <section className="rounded-xl border border-border bg-card p-6 space-y-4">

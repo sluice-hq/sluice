@@ -15,8 +15,8 @@ async function processorsInJson(page: Page): Promise<string[]> {
 }
 
 test('opens on a blank pipeline with starter templates for the enabled processors', async ({ page }) => {
-  await page.goto('/pipelines');
-  await expect(page.getByRole('heading', { name: 'Build a media pipeline' })).toBeVisible();
+  await page.goto('/policies');
+  await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Starter templates' })).toBeVisible();
   await expect(page.getByRole('button', { name: /WebP delivery/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: /Resize \+ WebP/ })).toBeEnabled();
@@ -27,7 +27,7 @@ test('opens on a blank pipeline with starter templates for the enabled processor
 });
 
 test('a template can be applied to an empty pipeline without confirmation, then steps edited in the form', async ({ page }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: /Resize \+ WebP/ }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Template applied: Resize + WebP.' })).toBeVisible();
@@ -53,7 +53,7 @@ test('a template can be applied to an empty pipeline without confirmation, then 
 });
 
 test('the selected processor shows its contract and warns when the previous output is incompatible', async ({ page }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: /WebP delivery/ }).click();
   const steps = page.getByRole('region', { name: 'Pipeline definition steps' });
   await expect(steps.getByText('WebP Encoder · v2.0.0').first()).toBeVisible();
@@ -64,7 +64,7 @@ test('the selected processor shows its contract and warns when the previous outp
 });
 
 test('the JSON editor and the form edit the same definition, and bad JSON blocks the switch back', async ({ page }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
   await expect(page.getByRole('button', { name: 'JSON', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const editor = page.getByLabel('Canonical pipeline JSON');
@@ -82,7 +82,7 @@ test('the JSON editor and the form edit the same definition, and bad JSON blocks
 });
 
 test('a step whose release is not enabled for the project is flagged and cannot be published', async ({ page }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
   const editor = page.getByLabel('Canonical pipeline JSON');
   const definition = JSON.parse(await editor.inputValue());
@@ -90,11 +90,11 @@ test('a step whose release is not enabled for the project is flagged and cannot 
   await editor.fill(JSON.stringify(definition));
   await page.getByRole('button', { name: 'Form', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: '1 step release(s) are not enabled for this project.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open Processor Market' })).toHaveAttribute('href', '/processors');
+  await expect(page.getByRole('link', { name: 'Open Processors' })).toHaveAttribute('href', '/processors');
 });
 
 test('an existing published pipeline opens read-only with its version history and no draft to publish', async ({ page, seed }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: new RegExp(seed.pipelineName) }).click();
   await expect(page.getByRole('button', { name: new RegExp(seed.pipelineName) })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByLabel('Name')).toHaveValue(seed.pipelineName);
@@ -109,7 +109,7 @@ test('an existing published pipeline opens read-only with its version history an
 });
 
 test('validating a draft with an invalid configuration reports the problems by path, and Publish stays disabled until it validates again', async ({ page }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByLabel('Name').fill(`Invalid draft ${Date.now()}`);
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
   const editor = page.getByLabel('Canonical pipeline JSON');
@@ -146,7 +146,7 @@ test('a new pipeline derives its slug from its name, the slug stays editable, an
   await page.route('**/api/backend/pipelines', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'The request conflicts with an existing resource.' }) })
     : route.continue());
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   const stamp = Date.now();
   await page.getByLabel('Name').fill(`Form pipeline ${stamp}`);
   await expect(page.getByLabel('Pipeline slug')).toHaveValue(`form-pipeline-${stamp}`);
@@ -168,14 +168,14 @@ test('a new pipeline derives its slug from its name, the slug stays editable, an
 });
 
 test('the slug of a new pipeline steps aside for one that already exists', async ({ page, seed }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await expect(page.getByRole('button', { name: new RegExp(seed.pipelineName) })).toBeVisible();
   await page.getByLabel('Name').fill(seed.pipelineSlug);
   await expect(page.getByLabel('Pipeline slug')).toHaveValue(`${seed.pipelineSlug}-2`);
 });
 
 test('"New pipeline" resets the editor after a pipeline was opened', async ({ page, seed }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await page.getByRole('button', { name: new RegExp(seed.pipelineName) }).click();
   await expect(page.getByLabel('Name')).toBeDisabled();
   await page.getByRole('button', { name: 'New pipeline' }).click();
@@ -186,7 +186,7 @@ test('"New pipeline" resets the editor after a pipeline was opened', async ({ pa
 });
 
 test('the search and state filters list the matching pipelines and report no match', async ({ page, seed }) => {
-  await page.goto('/pipelines');
+  await page.goto('/policies');
   await expect(page.getByText(/Showing \d+ of \d+ pipelines/)).toBeVisible();
   await page.getByLabel('Search pipelines').fill(seed.pipelineSlug.toUpperCase());
   await expect(page.getByText('Showing 1 of', { exact: false })).toBeVisible();
@@ -197,8 +197,8 @@ test('the search and state filters list the matching pipelines and report no mat
   await expect(page.getByRole('button', { name: new RegExp(seed.pipelineName) })).toBeVisible();
 });
 
-test('the processor picker opens from the Processor Market link for the selected release', async ({ page }) => {
-  await page.goto('/pipelines?processor=resize&version=2.0.0');
-  await expect(page.getByRole('status').filter({ hasText: 'Image Resize v2.0.0 added from the Processor Market.' })).toBeVisible();
+test('the processor picker opens from the Processors link for the selected release', async ({ page }) => {
+  await page.goto('/policies?processor=resize&version=2.0.0');
+  await expect(page.getByRole('status').filter({ hasText: 'Image Resize v2.0.0 added from Processors.' })).toBeVisible();
   expect(await stepIds(page)).toEqual(['resize-1']);
 });

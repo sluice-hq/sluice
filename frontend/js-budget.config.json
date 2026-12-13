@@ -3,6 +3,6 @@
   "console": 160,
   "routes": {
     "public": ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/verify-email", "/verify-email/confirm"],
-    "console": ["/app", "/assets", "/assets/upload", "/jobs", "/pipelines", "/processors", "/governance", "/quick-start", "/settings"]
+    "console": ["/app", "/media", "/media/upload", "/runs", "/policies", "/processors", "/decisions", "/developers", "/settings"]
   }
 }

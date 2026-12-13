@@ -33,11 +33,11 @@ describe('CommandHost', () => {
     fireEvent.change(input, { target: { value: 'gov' } });
     const options = screen.getAllByRole('option');
     expect(options).toHaveLength(1);
-    expect(options[0].textContent).toContain('Governance');
+    expect(options[0].textContent).toContain('Decisions');
     expect(input.getAttribute('aria-activedescendant')).toBe(options[0].id);
 
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(push).toHaveBeenCalledWith('/governance');
+    expect(push).toHaveBeenCalledWith('/decisions');
   });
 
   it('says so when nothing matches', async () => {

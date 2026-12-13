@@ -91,12 +91,18 @@ export async function signInThroughForm(page: Page, credentials: Pick<Credential
   await page.getByLabel('Password', { exact: true }).fill(credentials.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 
-/** Signs out with the shell's sign-out button (desktop sidebar) and waits for the login page. */
+/** Opens the account menu in the desktop rail and presses Sign out. */
+export async function pressSignOut(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+}
+
+/** Signs out through the rail's account menu (desktop) and waits for the login page. */
 export async function signOutThroughShell(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Sign out' }).first().click();
+  await pressSignOut(page);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Sluice' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 }

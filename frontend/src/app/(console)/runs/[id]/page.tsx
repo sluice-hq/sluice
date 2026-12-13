@@ -46,13 +46,15 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default function JobDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const searchParams = useSearchParams();
-  const returnToGovernance = searchParams.get('returnTo') === 'governance';
+  // 'governance' is the value old bookmarks and links carry; they redirect here with the query intact.
+  const returnTo = searchParams.get('returnTo');
+  const returnToGovernance = returnTo === 'decisions' || returnTo === 'governance';
   const backParams = new URLSearchParams(searchParams.toString());
   backParams.delete('returnTo');
   const backQuery = backParams.toString();
-  const backBase = returnToGovernance ? '/governance' : '/jobs';
+  const backBase = returnToGovernance ? '/decisions' : '/runs';
   const backHref = backQuery ? `${backBase}?${backQuery}` : backBase;
-  const backLabel = returnToGovernance ? 'Back to Governance' : 'Back to Runs';
+  const backLabel = returnToGovernance ? 'Back to Decisions' : 'Back to Runs';
   const { data: run, isLoading, error } = useQuery({
     queryKey: ['run', resolvedParams.id],
     queryFn: () => getRun(resolvedParams.id),
@@ -80,7 +82,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
     {isLoading ? <div className="h-64 animate-pulse rounded-xl border border-border bg-card" /> : run ? <div className="space-y-6">
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Activity className="size-6 text-link" />Run details</h2>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Activity className="size-6 text-link" />Run details</h1>
           <p className="mt-2 font-mono text-sm text-muted-foreground">{run.id}</p>
           <p className="mt-2 text-sm text-muted-foreground">Pipeline <span className="font-medium text-foreground">{formatFact(run.pipeline?.slug)}</span> · exact version <span className="font-mono text-foreground">v{run.pipeline?.version ?? 'Not available'}</span></p>
         </div>
@@ -101,7 +103,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="run-input-heading">
           <div className="flex items-center gap-2"><FileVideo className="size-5 text-link" /><h3 id="run-input-heading" className="font-semibold">Input asset</h3></div>
-          {run.inputAssetId ? <Link href={`/assets/${run.inputAssetId}`} className="mt-4 inline-block font-mono text-sm text-link hover:underline">View {run.inputAssetId}</Link> : <p className="mt-4 text-sm text-muted-foreground">Not available</p>}
+          {run.inputAssetId ? <Link href={`/media/${run.inputAssetId}`} className="mt-4 inline-block font-mono text-sm text-link hover:underline">View {run.inputAssetId}</Link> : <p className="mt-4 text-sm text-muted-foreground">Not available</p>}
         </section>
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm" aria-labelledby="run-error-heading">
           <h3 id="run-error-heading" className="font-semibold">Run error</h3>
@@ -126,7 +128,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
               <Stat label="Output" value={formatBytes(step.outputBytes)} />
             </dl>
             <div className="mt-3 text-sm"><span className="font-medium">Safe error</span><ErrorFact error={step.error} /></div>
-            {step.outputAssetId ? <Link href={`/assets/${step.outputAssetId}`} className="mt-3 inline-block text-sm text-link hover:underline">View step output asset</Link> : null}
+            {step.outputAssetId ? <Link href={`/media/${step.outputAssetId}`} className="mt-3 inline-block text-sm text-link hover:underline">View step output asset</Link> : null}
           </li>)}
         </ol> : <p className="mt-3 text-sm text-muted-foreground">Not available</p>}
       </section>
@@ -136,7 +138,7 @@ export default function JobDetailsPage({ params }: { params: Promise<{ id: strin
           <h3 id="outputs-heading" className="font-semibold">Outputs and compression</h3>
           {run.outputs.length ? <div className="mt-4 space-y-3">
             {run.outputs.map((output) => <div key={output.id} className="rounded-lg border border-border/70 p-4">
-              <Link href={`/assets/${output.id}`} className="font-medium hover:text-link hover:underline">View {output.filename}</Link>
+              <Link href={`/media/${output.id}`} className="font-medium hover:text-link hover:underline">View {output.filename}</Link>
               <p className="mt-1 text-sm text-muted-foreground">{formatFact(output.contentType)} · {formatBytes(output.size)}</p>
               <div className="mt-3"><DownloadOutputButton output={output} /></div>
             </div>)}

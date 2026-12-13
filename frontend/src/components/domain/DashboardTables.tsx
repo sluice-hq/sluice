@@ -11,7 +11,7 @@ export function RecentAssetsTable({ assets }: { assets: Asset[] }) {
           <h3 className="text-lg font-semibold text-foreground tracking-tight">Recent Assets</h3>
           <p className="text-sm text-muted-foreground">Latest media uploaded for processing</p>
         </div>
-        <Link href="/assets" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
+        <Link href="/media" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
           View All
         </Link>
       </div>
@@ -69,7 +69,7 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
           <h3 className="text-lg font-semibold text-foreground tracking-tight">Recent Jobs</h3>
           <p className="text-sm text-muted-foreground">Latest pipeline executions</p>
         </div>
-        <Link href="/jobs" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
+        <Link href="/runs" className="text-sm text-link hover:text-link-hover font-medium transition-colors">
           View All
         </Link>
       </div>

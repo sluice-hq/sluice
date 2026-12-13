@@ -1,16 +1,6 @@
 import Link from 'next/link';
-import { EmptyState } from '@/components/domain/EmptyState';
-import { CenteredPage } from '@/components/layout/CenteredPage';
-import { buttonVariants } from '@/components/ui/button-variants';
+import { PublicNotice, noticeActionClass } from '@/components/layout/PublicNotice';
 
 export default function AuthNotFound() {
-  return (
-    <CenteredPage>
-      <EmptyState
-        title="Page not found"
-        description="This page does not exist."
-        action={<Link href="/login" className={buttonVariants()}>Back to sign in</Link>}
-      />
-    </CenteredPage>
-  );
+  return <PublicNotice title="Page not found" action={<Link href="/login" className={noticeActionClass}>Back to sign in</Link>} />;
 }

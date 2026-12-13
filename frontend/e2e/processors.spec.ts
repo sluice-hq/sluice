@@ -6,7 +6,7 @@ const articleTitles = (page: import('@playwright/test').Page) => page.getByRole(
 
 test('shows every processor with the facts upfront', async ({ page }) => {
   await page.goto('/processors');
-  await expect(page.getByRole('heading', { name: /Composable media capabilities/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Processors', exact: true })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'processors' })).toHaveText('7 of 7 processors');
   await expect(page.getByRole('article')).toHaveCount(7);
 
@@ -112,7 +112,7 @@ test('cancelling "Disable" leaves the release enabled', async ({ page }) => {
   await expect(dialog).toContainText('Published pipelines remain unchanged.');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(resize.getByRole('link', { name: 'Use in pipeline' })).toHaveAttribute('href', '/pipelines?processor=resize&version=2.0.0');
+  await expect(resize.getByRole('link', { name: 'Use in pipeline' })).toHaveAttribute('href', '/policies?processor=resize&version=2.0.0');
   await expect(resize.getByRole('button', { name: 'Disable' })).toBeVisible();
 });
 

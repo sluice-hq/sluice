@@ -9,8 +9,8 @@ const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], display: 'swap
 const atkinsonMono = Atkinson_Hyperlegible_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-atkinson-mono', preload: false, adjustFontFallback: false });
 
 export const metadata: Metadata = {
-  title: { default: 'Sluice | Media infrastructure for developers', template: '%s | Sluice' },
-  description: 'Versioned, observable, policy-checked media pipelines for developer applications.',
+  title: { default: 'Sluice | Image moderation for apps with uploads', template: '%s | Sluice' },
+  description: 'Image moderation for apps with uploads.',
 };
 
 export const viewport: Viewport = {

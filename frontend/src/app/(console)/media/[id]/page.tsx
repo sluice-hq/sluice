@@ -25,10 +25,10 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
   if (error) {
     return (
       <div className="space-y-6">
-        <Link href="/assets">
+        <Link href="/media">
           <Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground">
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Assets
+            Back to Media
           </Button>
         </Link>
         <EmptyState title="Error Loading Asset" description={error.message} />
@@ -38,10 +38,10 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-6">
-      <Link href="/assets">
+      <Link href="/media">
         <Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground">
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Assets
+          Back to Media
         </Button>
       </Link>
 
@@ -51,10 +51,10 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-xl border border-border shadow-sm">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-foreground">
+              <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-foreground">
                 <FileVideo className="w-6 h-6 text-muted-foreground" />
                 {asset.filename}
-              </h2>
+              </h1>
               <p className="text-sm font-mono text-muted-foreground mt-2">{asset.id}</p>
             </div>
             <StatusBadge className="text-sm" status={asset.uploadStatus} />
@@ -121,11 +121,11 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ id: str
               <dl className="mt-4 space-y-3 text-sm">
                 <div>
                   <dt className="text-muted-foreground">Parent asset</dt>
-                  <dd className="mt-1">{asset.parentAssetId ? <Link className="font-mono text-link hover:underline" href={`/assets/${asset.parentAssetId}`}>{asset.parentAssetId}</Link> : 'Not available'}</dd>
+                  <dd className="mt-1">{asset.parentAssetId ? <Link className="font-mono text-link hover:underline" href={`/media/${asset.parentAssetId}`}>{asset.parentAssetId}</Link> : 'Not available'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Producing run</dt>
-                  <dd className="mt-1">{asset.producingJobId ? <Link className="inline-flex items-center gap-1 font-mono text-link hover:underline" href={`/jobs/${asset.producingJobId}`}><Activity className="size-3.5" />{asset.producingJobId}</Link> : 'Not available'}</dd>
+                  <dd className="mt-1">{asset.producingJobId ? <Link className="inline-flex items-center gap-1 font-mono text-link hover:underline" href={`/runs/${asset.producingJobId}`}><Activity className="size-3.5" />{asset.producingJobId}</Link> : 'Not available'}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Upload state</dt>

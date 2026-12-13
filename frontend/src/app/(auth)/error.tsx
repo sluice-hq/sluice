@@ -1,22 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { EmptyState } from '@/components/domain/EmptyState';
-import { CenteredPage } from '@/components/layout/CenteredPage';
-import { buttonVariants } from '@/components/ui/button-variants';
+import { PublicNotice, noticeActionClass } from '@/components/layout/PublicNotice';
 
 export default function AuthError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
 
-  return (
-    <CenteredPage>
-      <EmptyState
-        title="Something went wrong"
-        description="This page could not be shown."
-        action={<button type="button" className={buttonVariants()} onClick={() => retry()}>Try again</button>}
-      />
-    </CenteredPage>
-  );
+  return <PublicNotice title="Something went wrong" action={<button type="button" className={noticeActionClass} onClick={() => retry()}>Try again</button>} />;
 }

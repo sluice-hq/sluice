@@ -5,8 +5,7 @@ test.use({ storageState: AUTH_STATE });
 test.describe('overview', () => {
   test('shows the five headline numbers for the selected project', async ({ page }) => {
     await page.goto('/app');
-    await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
-    await expect(page.getByText('Real-time media processing pipeline metrics and health.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
     for (const [title, description] of [
       ['Assets', 'Stored in this project'],
       ['Jobs Running', 'Currently processing'],
@@ -30,15 +29,15 @@ test.describe('overview', () => {
     await expect(page.getByRole('cell', { name: /\.(png|webp)$/ }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Recent Jobs' })).toBeVisible();
     await expect(page.getByRole('cell', { name: /^[0-9a-f]{8}$/ }).first()).toBeVisible();
-    await expect(page.getByLabel('COMPLETED').first()).toBeVisible();
+    await expect(page.locator('[data-status="COMPLETED"]').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'System Health' })).toBeVisible();
     await expect(page.getByText('Platform services and latency')).toBeVisible();
     await expect(page.getByText(/^\d+ms$/).first()).toBeVisible();
 
     const viewAll = page.getByRole('link', { name: 'View All' });
     await expect(viewAll).toHaveCount(2);
-    await expect(viewAll.first()).toHaveAttribute('href', '/assets');
-    await expect(viewAll.last()).toHaveAttribute('href', '/jobs');
+    await expect(viewAll.first()).toHaveAttribute('href', '/media');
+    await expect(viewAll.last()).toHaveAttribute('href', '/runs');
   });
 
   test('the first-run checklist reflects what the project has done and links to each step', async ({ page }) => {
@@ -52,9 +51,9 @@ test.describe('overview', () => {
     await expect(checklist.getByRole('listitem').filter({ hasText: 'Publish a pipeline' }).getByLabel('Complete')).toBeVisible();
     await expect(checklist.getByRole('listitem').filter({ hasText: 'Complete your first run' }).getByLabel('Complete')).toBeVisible();
     await expect(checklist.getByRole('link', { name: 'Create an API key' })).toHaveAttribute('href', '/settings');
-    await expect(checklist.getByRole('link', { name: 'Publish a pipeline' })).toHaveAttribute('href', '/pipelines');
-    await expect(checklist.getByRole('link', { name: 'Complete your first run' })).toHaveAttribute('href', '/quick-start');
-    await expect(checklist.getByRole('link', { name: 'Open API Quick Start' })).toHaveAttribute('href', '/quick-start');
+    await expect(checklist.getByRole('link', { name: 'Publish a pipeline' })).toHaveAttribute('href', '/policies');
+    await expect(checklist.getByRole('link', { name: 'Complete your first run' })).toHaveAttribute('href', '/developers');
+    await expect(checklist.getByRole('link', { name: 'Open Developers' })).toHaveAttribute('href', '/developers');
   });
 
   test('the checklist disappears once a key, a pipeline and a run all exist', async ({ page }) => {
@@ -87,8 +86,8 @@ test.describe('overview', () => {
 
 test.describe('API quick start', () => {
   test('shows the selected project, the published pipeline and the public API address', async ({ page, seed }) => {
-    await page.goto('/quick-start');
-    await expect(page.getByRole('heading', { name: 'API Quick Start' })).toBeVisible();
+    await page.goto('/developers');
+    await expect(page.getByRole('heading', { level: 1, name: 'Developers' })).toBeVisible();
     const context = page.getByRole('region', { name: 'Selected project' });
     await expect(context).toContainText(seed.projectName);
     await expect(context).toContainText(seed.projectId);
@@ -101,7 +100,7 @@ test.describe('API quick start', () => {
   });
 
   test('offers cURL, JavaScript and Python examples that mention the project pipeline', async ({ page, seed }) => {
-    await page.goto('/quick-start');
+    await page.goto('/developers');
     const tabs = page.getByRole('tablist', { name: 'Example language' }).getByRole('tab');
     await expect(tabs).toHaveText(['cURL', 'JavaScript', 'Python']);
     await expect(page.getByRole('tab', { name: 'cURL' })).toHaveAttribute('aria-selected', 'true');
@@ -117,7 +116,7 @@ test.describe('API quick start', () => {
 
   test('switching language clears the previous copy confirmation', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/quick-start');
+    await page.goto('/developers');
     await page.getByRole('button', { name: 'Copy example' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'cURL example copied.' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('/uploads');
@@ -126,7 +125,7 @@ test.describe('API quick start', () => {
   });
 
   test('links to the OpenAPI document served through the dashboard session', async ({ page }) => {
-    await page.goto('/quick-start');
+    await page.goto('/developers');
     const link = page.getByRole('link', { name: /Open generated OpenAPI endpoint/ });
     await expect(link).toHaveAttribute('href', '/api/backend/openapi.json');
     await expect(link).toHaveAttribute('target', '_blank');
@@ -134,7 +133,7 @@ test.describe('API quick start', () => {
 
   test('reports a context that could not be loaded', async ({ page }) => {
     await page.route('**/api/backend/pipelines/published', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
-    await page.goto('/quick-start');
-    await expect(page.getByRole('alert').filter({ hasText: 'Quick Start context could not be loaded.' })).toBeVisible({ timeout: 30_000 });
+    await page.goto('/developers');
+    await expect(page.getByRole('alert').filter({ hasText: 'Developer context could not be loaded.' })).toBeVisible({ timeout: 30_000 });
   });
 });

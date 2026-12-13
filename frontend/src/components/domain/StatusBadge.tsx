@@ -25,7 +25,8 @@ const configs: Record<string, { variant: BadgeVariant; icon: LucideIcon; label?:
   FAILED: { variant: 'outline', icon: XCircle },
 };
 
-// "RETRY_WAIT" -> "Retry wait". Sentence case everywhere; the raw value stays in the accessible name.
+// "RETRY_WAIT" -> "Retry wait". Sentence case everywhere. The visible word is the accessible name; the raw API value
+// stays in data-status for tests and scripts.
 function sentenceCase(status: string): string {
   const text = status.replace(/_/g, ' ').toLowerCase();
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -36,7 +37,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const Icon = config.icon;
 
   return (
-    <Badge variant={config.variant} aria-label={status} title={status} className={cn('h-6 gap-1.5 px-2', className)}>
+    <Badge variant={config.variant} data-status={status} className={cn('h-6 gap-1.5 px-2', className)}>
       <Icon aria-hidden="true" className={cn('size-3.5', (status === 'RUNNING' || status === 'PROCESSING') && 'animate-spin')} />
       {config.label ?? sentenceCase(status)}
     </Badge>
