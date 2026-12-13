@@ -11,6 +11,12 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The Next.js backend-for-frontend proxies authenticated API requests to the Spring Boot backend using `API_BASE_URL`.
 
+Unit tests need no running services:
+
+```powershell
+npm test
+```
+
 With the complete local application running, execute the browser golden path from this directory:
 
 ```powershell

@@ -147,7 +147,7 @@ flowchart LR
 
 1. The API saves each run and its queue event in one PostgreSQL transaction, so an accepted run is never lost between the database and the queue.
 2. The outbox dispatcher publishes pending work to the broker.
-3. Workers download the input, run each pipeline step, store outputs and record results.
+3. Workers download the input, run each pipeline step, store outputs and record results. A failed run is retried at most three times, including runs whose worker was lost; files that can't be decoded fail at once as `invalid_media`.
 4. The API streams status changes to subscribers and sends a signed webhook when the run ends.
 
 The dashboard's backend-for-frontend keeps the JWT on the server; the browser only holds an HttpOnly session cookie.
@@ -259,9 +259,10 @@ Each pipeline step pins an exact processor release.
 | `AZURE_CONTENT_SAFETY_ENDPOINT`, `AZURE_CONTENT_SAFETY_API_KEY` | Azure governance credentials | Needed by the worker only when the provider is `azure` |
 | `SLUICE_MEDIA_*`, `SLUICE_IMAGE_*` | Upload and image-processing limits | See `.env.example` |
 | `SLUICE_AUTH_REGISTRATION_MODE`, `SLUICE_AUTH_REGISTRATION_ALLOWED_EMAILS` | Who can sign up: `open` or an exact email `allowlist` | Open from source; production requires `allowlist` |
-| `SLUICE_REQUIRE_VERIFIED_EMAIL` | Block dashboard features until the account email is verified (API keys unaffected) | `false` locally; `true` in production |
+| `SLUICE_REQUIRE_VERIFIED_EMAIL` | Block dashboard features, and the API keys of a project whose owner is unverified, until the email is verified | `false` locally; `true` in production |
 | `SLUICE_TRUSTED_PROXY_HOPS` | Number of proxies that append to `X-Forwarded-For`, used to find the real client address | `0` locally; `1` on Azure Container Apps |
 | `SLUICE_PROXY_TOKEN` | Shared secret that lets the dashboard pass the browser's address to the API | Set by Compose locally and Key Vault on Azure; empty disables it |
+| `SLUICE_RECOVERY_ZOMBIE_STALE_AFTER` | How long a run may stay running before recovery treats its worker as lost (ISO-8601) | `PT1H` |
 | `SLUICE_WEBHOOK_ENCRYPTION_PROVIDER`, `AZURE_KEY_VAULT_URL` | Encryption for webhook signing secrets: `local` key ring or `azure` Key Vault | `local`; production uses `azure` |
 
 Release images use the strict `production` Spring profile by default, so Azure must supply database, storage, JWT, CORS, email and governance settings. The worker image disables Flyway; migrations run only from the API. Compose selects a local profile so its development credentials can't be mistaken for hosted ones.
@@ -275,11 +276,13 @@ Release images use the strict `production` Spring profile by default, so Azure m
 | Backend unit and integration tests (Testcontainers PostgreSQL) | `.\gradlew.bat test --console=plain` | `backend` |
 | End-to-end processing with real PostgreSQL, RabbitMQ and Azurite | `.\gradlew.bat externalIntegrationTest --console=plain` | `backend` |
 | Frontend lint and production build | `npm run lint`, then `npm run build` | `frontend` |
+| Frontend unit tests (Vitest) | `npm test` | `frontend` |
+| JavaScript size per page, after a build | `npm run budget` | `frontend` |
 | Browser tests (needs the local stack running) | `npx playwright install chromium`, then `npm run test:e2e` | `frontend` |
 | Reference client | `frontend/node_modules/.bin/tsc.cmd --project examples/marketplace/tsconfig.json`, then `node --test examples/marketplace/client.test.ts` | repository root |
 | Whitespace check before committing | `git diff --check` | repository root |
 
-The browser tests cover sign-in and sessions, CSRF rejection, project switching, API keys, processor enablement, guided and JSON pipeline authoring, upload/run/output, asset and governance search, and responsive navigation.
+The browser tests cover every page, with an accessibility scan of each, plus sign-in and sessions, CSRF rejection, project switching, API keys, processor enablement, guided and JSON pipeline authoring, upload/run/output, asset and governance search, and responsive navigation.
 
 CI runs the backend (including the real-dependency integration test) and frontend checks in parallel, then builds and inspects the three release images and runs the browser and API smoke tests against the Compose `app` profile.
 
@@ -313,8 +316,8 @@ The API and worker images bundle a checksum-pinned Application Insights Java age
 ## Security
 
 - **Tenant isolation.** All data is scoped to a project in the auth context and in every query.
-- **Sessions.** The dashboard keeps its JWT server-side behind an HttpOnly, SameSite cookie. State-changing requests need a matching CSRF header and cookie, and public auth endpoints reject requests that don't come from the dashboard.
-- **API keys.** 256 bits of randomness, shown once, stored only as SHA-256 hashes, project-scoped and revocable. They do not yet have scopes or expiry dates.
+- **Sessions.** The dashboard keeps its JWT server-side behind an HttpOnly, SameSite cookie. Signed-out visits to dashboard pages are redirected on the server. State-changing requests need a matching CSRF header and cookie, and public auth endpoints reject requests that don't come from the dashboard.
+- **API keys.** 256 bits of randomness, shown once, stored only as SHA-256 hashes, project-scoped and revocable. When verified email is required, a project's keys stop working while its owner is unverified. Keys do not yet have scopes or expiry dates.
 - **Sign-up and verification.** Production sign-up uses an exact email allowlist (empty means no new accounts) and blocks dashboard features until the email is verified, so an allowlisted address can't be claimed by someone without access to its inbox. Login runs a password check even for unknown emails, so timing doesn't reveal which accounts exist.
 - **Account emails.** Verification and recovery links are single-use and expiring, looked up by hash, and queued in an encrypted PostgreSQL outbox with bounded retries. A password reset signs out earlier sessions.
 - **Rate limits.** Auth endpoints limit each client and each account, with redacted audit records. The client address comes only from trusted proxy hops or the dashboard's token-authenticated header, never from a forgeable `X-Forwarded-For` entry. IPv6 clients share one limit per `/64`, and flooding the limiter cannot release a client that is already blocked.
