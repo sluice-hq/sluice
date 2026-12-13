@@ -65,6 +65,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return response.json();
     },
     retry: false,
+    // The server renders the frame from its own read of the session. Read it again once in the browser, because this
+    // route also renews the CSRF cookie and repairs a stale project cookie, which a server render cannot do.
+    refetchOnMount: 'always',
     // While verification is pending, always re-read the session on return so a just-verified user is not bounced
     // back to /verify-email by a cached "required" answer.
     staleTime: (query) => (query.state.data?.emailVerificationRequired ? 0 : 30_000),

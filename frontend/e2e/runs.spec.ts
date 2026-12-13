@@ -1,3 +1,4 @@
+import { skipServerPrefetch } from './support/prefetch';
 import { AUTH_STATE, expect, test } from './support/seed';
 
 test.use({ storageState: AUTH_STATE });
@@ -15,10 +16,10 @@ function runBody(status: string, id = FAKE_RUN_ID) {
 }
 
 test.describe('run list', () => {
-  test('lists the completed run with its pipeline, input asset and terminal summary', async ({ page, seed }) => {
+  test('lists the completed run with its pipeline, input media and terminal summary', async ({ page, seed }) => {
     await page.goto('/runs');
     await expect(page.getByRole('heading', { name: 'Runs' })).toBeVisible();
-    for (const column of ['Pipeline', 'Input asset', 'Created', 'Terminal summary', 'Status']) {
+    for (const column of ['Pipeline', 'Input media', 'Created', 'Terminal summary', 'Status']) {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
     }
     const row = page.getByRole('row').filter({ hasText: seed.runId });
@@ -26,7 +27,7 @@ test.describe('run list', () => {
     await expect(row.getByRole('link', { name: seed.assetId })).toHaveAttribute('href', `/media/${seed.assetId}`);
     await expect(row.locator('[data-status="COMPLETED"]')).toBeVisible();
     await expect(row).toContainText(/Saved .*Output \d+(\.\d)?% of input/);
-    await expect(page.getByText(/Showing \d+ of \d+ runs/)).toBeVisible();
+    await expect(page.getByText(/Showing 1-\d+ of [\d,]+ runs/)).toBeVisible();
   });
 
   test('filters by status and pipeline slug, keeps them in the URL, and resets', async ({ page, seed }) => {
@@ -52,29 +53,32 @@ test.describe('run list', () => {
   test('offers every run status in the status filter', async ({ page }) => {
     await page.goto('/runs');
     await expect(page.getByLabel('Status').locator('option')).toHaveText(
-      ['Any status', 'QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'REVIEW_REQUIRED', 'RETRY_WAIT'],
+      ['Any status', 'Queued', 'Running', 'Completed', 'Failed', 'Review needed', 'Waiting to retry'],
     );
   });
 
   test('shows the first-use empty state and a way to upload', async ({ page }) => {
+    await skipServerPrefetch(page);
     await page.route('**/api/backend/runs?*', (route) => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ content: [], number: 0, size: 20, numberOfElements: 0, totalElements: 0, totalPages: 0, first: true, last: true, empty: true }),
     }));
     await page.goto('/runs');
     await expect(page.getByRole('heading', { name: 'No runs found' })).toBeVisible();
-    await page.getByRole('link', { name: 'Upload an asset' }).click();
+    await page.getByRole('link', { name: 'Upload media' }).click();
     await expect(page).toHaveURL(/\/media\/upload$/);
   });
 
   test('reports a failed load', async ({ page }) => {
+    await skipServerPrefetch(page);
     await page.route('**/api/backend/runs?*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Runs are unavailable' }) }));
     await page.goto('/runs');
-    await expect(page.getByRole('heading', { name: 'Error loading runs' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Could not load runs' })).toBeVisible();
     await expect(page.getByText('Runs are unavailable')).toBeVisible();
   });
 
   test('pages through a long list with Previous and Next', async ({ page }) => {
+    await skipServerPrefetch(page);
     await page.route('**/api/backend/runs?*', async (route) => {
       const number = Number(new URL(route.request().url()).searchParams.get('page') ?? '0');
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({

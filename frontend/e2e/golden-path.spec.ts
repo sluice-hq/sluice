@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { skipServerPrefetch } from './support/prefetch';
 
 const demoDir = resolve(process.cwd(), '..', 'demo');
 
@@ -603,7 +604,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await expect(page.getByRole('link', { name: referencedFilename })).toBeVisible();
   await page.getByLabel('Filename').fill(`missing-${suffix}`);
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.getByText('No assets match these filters')).toBeVisible();
+  await expect(page.getByText('No media matches these filters')).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page).toHaveURL(/\/media$/);
 
@@ -612,6 +613,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
     contentType: 'image/png', uploadStatus: 'COMPLETED', createdAt: new Date().toISOString(),
     parentAssetId: null, producingJobId: null, externalSubjectId, externalReference,
   };
+  await skipServerPrefetch(page);
   await page.route('**/api/backend/assets?*', async (route) => {
     const requested = new URL(route.request().url());
     const number = Number(requested.searchParams.get('page') ?? '0');
@@ -626,6 +628,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await nextAssetsPage.click();
   await expect(page).toHaveURL(/\/media\?q=paged&status=COMPLETED&page=1$/);
   await page.unroute('**/api/backend/assets?*');
+  await page.setExtraHTTPHeaders({});
 
   await expect.poll(async () => {
     const response = await page.request.get('/api/backend/dashboard');
@@ -688,7 +691,7 @@ test('developer completes the local dashboard golden path', async ({ page, conte
   await page.getByLabel('Decision', { exact: true }).selectOption('ALLOW');
   await page.getByLabel('Pipeline slug').fill('missing-governance-pipeline');
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(page.getByRole('heading', { name: 'No governance decisions match these filters' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No decisions match these filters' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page).toHaveURL(/\/decisions$/);
   await page.getByLabel('Decision', { exact: true }).selectOption('ALLOW');

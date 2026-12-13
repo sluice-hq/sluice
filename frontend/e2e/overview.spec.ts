@@ -1,3 +1,4 @@
+import { skipServerPrefetch } from './support/prefetch';
 import { AUTH_STATE, expect, test } from './support/seed';
 
 test.use({ storageState: AUTH_STATE });
@@ -6,35 +7,41 @@ test.describe('overview', () => {
   test('shows the five headline numbers for the selected project', async ({ page }) => {
     await page.goto('/app');
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-    for (const [title, description] of [
-      ['Assets', 'Stored in this project'],
-      ['Jobs Running', 'Currently processing'],
-      ['Success Rate', 'Across terminal runs'],
-      ['Queue Depth', 'Queued or waiting to retry'],
-      ['Failed Runs', 'Across this project'],
-    ]) {
-      await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
-      await expect(page.getByText(description, { exact: true })).toBeVisible();
+    const totals = page.getByRole('region', { name: 'Totals' });
+    for (const title of ['Media', 'Running', 'Queued', 'Success rate', 'Failed']) {
+      await expect(totals.getByText(title, { exact: true })).toBeVisible();
     }
-    await expect(page.getByText('100%', { exact: true })).toBeVisible();
+    await expect(totals.getByText('100%', { exact: true })).toBeVisible();
   });
 
-  test('lists recent assets, recent runs and service health, each with a "View All" link', async ({ page }) => {
+  test('each count opens the list it counts', async ({ page }) => {
+    await page.goto('/app');
+    const totals = page.getByRole('region', { name: 'Totals' });
+    await expect(totals.getByRole('link', { name: /^Media/ })).toHaveAttribute('href', '/media');
+    await expect(totals.getByRole('link', { name: /^Running/ })).toHaveAttribute('href', '/runs?status=RUNNING');
+    await expect(totals.getByRole('link', { name: /^Queued/ })).toHaveAttribute('href', '/runs?status=QUEUED');
+    await expect(totals.getByRole('link', { name: /^Failed/ })).toHaveAttribute('href', '/runs?status=FAILED');
+    await expect(totals.getByRole('link', { name: /^Success rate/ })).toHaveCount(0);
+    await totals.getByRole('link', { name: /^Failed/ }).click();
+    await expect(page).toHaveURL(/\/runs\?status=FAILED$/);
+    await expect(page.getByLabel('Status')).toHaveValue('FAILED');
+  });
+
+  test('lists recent media, recent runs and service health, each list with a "View all" link', async ({ page }) => {
     // Other specs add uploads and runs, so only the five newest are shown; assert the shape, not a specific row.
     await page.goto('/app');
-    await expect(page.getByRole('heading', { name: 'Recent Assets' })).toBeVisible();
-    for (const column of ['Asset Name', 'Size', 'Upload Date', 'Job ID', 'Status', 'Started']) {
+    await expect(page.getByRole('heading', { name: 'Recent media' })).toBeVisible();
+    for (const column of ['Filename', 'Size', 'Uploaded', 'Run', 'Status', 'Started']) {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
     }
     await expect(page.getByRole('cell', { name: /\.(png|webp)$/ }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Recent Jobs' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent runs' })).toBeVisible();
     await expect(page.getByRole('cell', { name: /^[0-9a-f]{8}$/ }).first()).toBeVisible();
     await expect(page.locator('[data-status="COMPLETED"]').first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'System Health' })).toBeVisible();
-    await expect(page.getByText('Platform services and latency')).toBeVisible();
-    await expect(page.getByText(/^\d+ms$/).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'System health' })).toBeVisible();
+    await expect(page.getByText(/^\d+ ms$/).first()).toBeVisible();
 
-    const viewAll = page.getByRole('link', { name: 'View All' });
+    const viewAll = page.getByRole('link', { name: 'View all' });
     await expect(viewAll).toHaveCount(2);
     await expect(viewAll.first()).toHaveAttribute('href', '/media');
     await expect(viewAll.last()).toHaveAttribute('href', '/runs');
@@ -61,26 +68,28 @@ test.describe('overview', () => {
       contentType: 'application/json', body: JSON.stringify([{ id: 'k1', name: 'live-key', createdAt: new Date().toISOString() }]),
     }));
     await page.goto('/app');
-    await expect(page.getByRole('heading', { name: 'Recent Assets' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent media' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Start your first integration' })).toHaveCount(0);
   });
 
   test('a project with no data shows empty tables', async ({ page }) => {
+    await skipServerPrefetch(page);
     await page.route('**/api/backend/dashboard', (route) => route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ totalAssets: 0, totalJobs: 0, runningJobs: 0, queuedJobs: 0, completedJobs: 0, failedJobs: 0, recentAssets: [], recentJobs: [], systemHealth: [] }),
     }));
     await page.goto('/app');
-    await expect(page.getByText('No recent assets found')).toBeVisible();
-    await expect(page.getByText('No recent jobs found')).toBeVisible();
+    await expect(page.getByText('No media yet')).toBeVisible();
+    await expect(page.getByText('No runs yet')).toBeVisible();
     await expect(page.getByText('0%', { exact: true })).toBeVisible();
   });
 
   test('reports a failed dashboard load', async ({ page }) => {
+    await skipServerPrefetch(page);
     await page.route('**/api/backend/dashboard', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.goto('/app');
-    await expect(page.getByRole('heading', { name: 'Failed to load dashboard' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('There was an error connecting to the server. Please try again later.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Could not load the dashboard' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('The API did not answer. Check that it is running, then reload.')).toBeVisible();
   });
 });
 

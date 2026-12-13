@@ -17,12 +17,12 @@ function localDateBoundary(value: string, nextDay: boolean): string {
   return boundary.toISOString();
 }
 
-export async function getAssets(
+export function assetsPath(
   page = 0,
   size = 10,
   filters: AssetFilters = {},
   sort: string[] = ['createdAt,desc', 'id,desc'],
-): Promise<Page<Asset>> {
+): string {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   sort.forEach((value) => params.append('sort', value));
   if (filters.filename) params.set('filename', filters.filename);
@@ -32,7 +32,16 @@ export async function getAssets(
   if (filters.to) params.set('createdBefore', localDateBoundary(filters.to, true));
   if (filters.externalSubjectId) params.set('externalSubjectId', filters.externalSubjectId);
   if (filters.externalReference) params.set('externalReference', filters.externalReference);
-  return fetchApi<Page<Asset>>(`/assets?${params.toString()}`);
+  return `/assets?${params.toString()}`;
+}
+
+export async function getAssets(
+  page = 0,
+  size = 10,
+  filters: AssetFilters = {},
+  sort: string[] = ['createdAt,desc', 'id,desc'],
+): Promise<Page<Asset>> {
+  return fetchApi<Page<Asset>>(assetsPath(page, size, filters, sort));
 }
 
 export async function getAsset(id: string): Promise<Asset> {

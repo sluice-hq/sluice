@@ -32,6 +32,11 @@ function sentenceCase(status: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The word shown for a status, in sentence case: the badge text and the filter options use the same one. */
+export function statusLabel(status: string): string {
+  return configs[status]?.label ?? sentenceCase(status);
+}
+
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   const config = configs[status] ?? { variant: 'outline' as const, icon: Clock };
   const Icon = config.icon;
@@ -39,7 +44,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
     <Badge variant={config.variant} data-status={status} className={cn('h-6 gap-1.5 px-2', className)}>
       <Icon aria-hidden="true" className={cn('size-3.5', (status === 'RUNNING' || status === 'PROCESSING') && 'animate-spin')} />
-      {config.label ?? sentenceCase(status)}
+      {statusLabel(status)}
     </Badge>
   );
 }
