@@ -171,6 +171,48 @@ class RealImageProcessorTest {
     }
 
     @Test
+    void phonePhotoStoredSidewaysComesOutUprightFromResizeStripAndWebp() throws Exception {
+        // 80x40 pixels stored sideways with EXIF orientation 6: it displays as 40 wide and 80 tall.
+        Path input = temporaryDirectory.resolve("phone.jpg");
+        Files.write(input, com.sluice.api.pipeline.image.ImageTestFixtures.quadrantJpeg(80, 40, 6));
+
+        ProcessorResult resized = new ResizeProcessor(guard()).process(context(input, "image/jpeg"),
+                mapper.readTree("{\"maxWidth\":20,\"maxHeight\":40}"));
+        ProcessorResult stripped = new StripMetadataProcessor(guard()).process(context(input, "image/jpeg"), null);
+        ProcessorResult webp = new WebpProcessor(guard()).process(context(input, "image/jpeg"),
+                mapper.readTree("{\"quality\":90}"));
+        FileMediaResource resizedOutput = (FileMediaResource) resized.getNewResource().orElseThrow();
+        FileMediaResource strippedOutput = (FileMediaResource) stripped.getNewResource().orElseThrow();
+        FileMediaResource webpOutput = (FileMediaResource) webp.getNewResource().orElseThrow();
+        try {
+            BufferedImage resizedImage = ImageIO.read(resizedOutput.getFile());
+            assertEquals(20, resizedImage.getWidth());
+            assertEquals(40, resizedImage.getHeight());
+            assertEquals(20, resized.getMetadata().get("outputWidth"));
+            assertEquals(40, resized.getMetadata().get("outputHeight"));
+            assertEquals(40, resized.getMetadata().get("inputWidth"));
+            assertEquals(80, resized.getMetadata().get("inputHeight"));
+            com.sluice.api.pipeline.image.ImageOrientationTest.assertCorners(resizedImage, 6);
+
+            BufferedImage strippedImage = ImageIO.read(strippedOutput.getFile());
+            assertEquals(40, strippedImage.getWidth());
+            assertEquals(80, strippedImage.getHeight());
+            assertFalse(new String(Files.readAllBytes(strippedOutput.getFile().toPath()),
+                    StandardCharsets.ISO_8859_1).contains("Exif"));
+            com.sluice.api.pipeline.image.ImageOrientationTest.assertCorners(strippedImage, 6);
+
+            BufferedImage webpImage = ImageIO.read(webpOutput.getFile());
+            assertEquals(40, webpImage.getWidth());
+            assertEquals(80, webpImage.getHeight());
+            com.sluice.api.pipeline.image.ImageOrientationTest.assertCorners(webpImage, 6);
+        } finally {
+            resizedOutput.cleanup();
+            strippedOutput.cleanup();
+            webpOutput.cleanup();
+        }
+    }
+
+    @Test
     void publishedLegacyResizeAndWebpReleasesRemainExecutable() throws Exception {
         Path input = transparentPng(60, 30);
         ResizeV1Processor resize = new ResizeV1Processor(guard());

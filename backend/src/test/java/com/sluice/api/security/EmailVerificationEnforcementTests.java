@@ -105,7 +105,7 @@ class EmailVerificationEnforcementTests {
     }
 
     @Test
-    void apiKeyRequestsDoNotDependOnTheOwnersVerificationState() throws Exception {
+    void apiKeysFollowTheirProjectOwnersVerificationStateOnEveryRequest() throws Exception {
         Account account = signup();
         markVerified(account.email(), true);
         JsonNode createdKey = mapper.readTree(mockMvc.perform(post("/api/v1/projects/" + account.projectId() + "/api-keys")
@@ -113,13 +113,53 @@ class EmailVerificationEnforcementTests {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"machine\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String rawKey = createdKey.get("value").asText();
-        markVerified(account.email(), false);
 
         mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)).andExpect(status().isOk());
+
+        // The owner loses verification (or, as in the squatter case, never had it): the key stops working at once.
+        markVerified(account.email(), false);
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("email_verification_required"));
         mockMvc.perform(get("/api/v1/assets")
                         .header("Authorization", account.bearer()).header("X-Project-ID", account.projectId()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("email_verification_required"));
+
+        // Nothing is cached: verifying again restores the key on the next request.
+        markVerified(account.email(), true);
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aKeyCreatedBeforeEnforcementByASquatterStaysRefusedUntilTheOwnerVerifies() throws Exception {
+        Account squatter = signup();
+        String rawKey = "sl_live_" + UUID.randomUUID();
+        jdbcTemplate.update("insert into api_keys(id, project_id, key_hash, name, created_at) values (?, ?, ?, ?, now())",
+                UUID.randomUUID(), UUID.fromString(squatter.projectId()), ApiKeyHasher.sha256(rawKey), "legacy");
+
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("email_verification_required"));
+
+        markVerified(squatter.email(), true);
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aRevokedKeyIsRejectedAsUnauthenticatedEvenWhenTheOwnerIsVerified() throws Exception {
+        Account account = signup();
+        markVerified(account.email(), true);
+        String rawKey = "sl_live_" + UUID.randomUUID();
+        jdbcTemplate.update("insert into api_keys(id, project_id, key_hash, name, created_at, revoked_at) "
+                        + "values (?, ?, ?, ?, now(), now())",
+                UUID.randomUUID(), UUID.fromString(account.projectId()), ApiKeyHasher.sha256(rawKey), "revoked");
+
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("unauthenticated"));
     }
 
     private Account signup() throws Exception {

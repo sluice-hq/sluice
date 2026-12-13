@@ -59,7 +59,9 @@ public class MetadataProcessor implements Processor {
             throw exception;
         } catch (Exception e) {
             log.warn("metadata_parse_failed jobId={}", context.getJob().getId(), e);
-            throw new IllegalArgumentException("Image metadata could not be read", e);
+            var invalid = new com.sluice.api.pipeline.image.InvalidMediaException("Image metadata could not be read");
+            invalid.initCause(e);
+            throw invalid;
         }
 
         return new ProcessorResult(null, metadata);

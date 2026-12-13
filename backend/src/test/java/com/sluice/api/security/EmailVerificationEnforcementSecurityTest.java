@@ -1,6 +1,5 @@
 package com.sluice.api.security;
 
-import com.sluice.api.auth.domain.ApiKey;
 import com.sluice.api.auth.domain.User;
 import com.sluice.api.auth.repository.ApiKeyRepository;
 import com.sluice.api.auth.repository.UserRepository;
@@ -112,23 +111,71 @@ class EmailVerificationEnforcementSecurityTest {
     }
 
     @Test
-    void apiKeyRequestsAreUnaffected() throws Exception {
+    void apiKeyOfAProjectWithAVerifiedOwnerIsAccepted() throws Exception {
         String rawKey = "sl_live_" + UUID.randomUUID();
-        when(apiKeys.findByKeyHashAndRevokedAtIsNull(ApiKeyHasher.sha256(rawKey))).thenReturn(Optional.of(
-                new ApiKey(UUID.randomUUID(), UUID.randomUUID(), ApiKeyHasher.sha256(rawKey), "ci", Instant.now())));
+        givenKey(rawKey, false);
 
         mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)).andExpect(status().isOk());
     }
 
     @Test
+    void apiKeyOfAProjectWhoseOwnerNeverVerifiedIsRefusedWithTheVerificationProblem() throws Exception {
+        String rawKey = "sl_live_" + UUID.randomUUID();
+        givenKey(rawKey, true);
+
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("email_verification_required"))
+                .andExpect(jsonPath("$.detail").exists());
+        // The refusal covers every endpoint, including ones that would otherwise be open to any authenticated caller.
+        mockMvc.perform(post("/api/v1/webhook-endpoints").header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("email_verification_required"));
+    }
+
+    @Test
+    void anUnverifiedOwnersKeyDoesNotRescueARequestThatAlsoCarriesAVerifiedBearerToken() throws Exception {
+        String rawKey = "sl_live_" + UUID.randomUUID();
+        givenKey(rawKey, true);
+
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)
+                        .header("Authorization", bearer(verifiedUser())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("email_verification_required"));
+    }
+
+    @Test
     void anApiKeyWinsOverAnUnverifiedBearerTokenOnTheSameRequest() throws Exception {
         String rawKey = "sl_live_" + UUID.randomUUID();
-        when(apiKeys.findByKeyHashAndRevokedAtIsNull(ApiKeyHasher.sha256(rawKey))).thenReturn(Optional.of(
-                new ApiKey(UUID.randomUUID(), UUID.randomUUID(), ApiKeyHasher.sha256(rawKey), "ci", Instant.now())));
+        givenKey(rawKey, false);
 
         mockMvc.perform(get("/api/v1/assets").header("X-API-Key", rawKey)
                         .header("Authorization", bearer(unverifiedUser())))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void anUnknownOrRevokedKeyStaysUnauthenticated() throws Exception {
+        mockMvc.perform(get("/api/v1/assets").header("X-API-Key", "sl_live_" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("unauthenticated"));
+    }
+
+    private void givenKey(String rawKey, boolean ownerUnverified) {
+        ApiKeyRepository.AuthenticationSnapshot snapshot = snapshot(ownerUnverified);
+        when(apiKeys.findActiveForAuthentication(ApiKeyHasher.sha256(rawKey))).thenReturn(Optional.of(snapshot));
+    }
+
+    private static ApiKeyRepository.AuthenticationSnapshot snapshot(boolean ownerUnverified) {
+        ApiKeyRepository.AuthenticationSnapshot snapshot = mock(ApiKeyRepository.AuthenticationSnapshot.class);
+        when(snapshot.getId()).thenReturn(UUID.randomUUID());
+        when(snapshot.getProjectId()).thenReturn(UUID.randomUUID());
+        when(snapshot.getLastUsedAt()).thenReturn(Instant.now());
+        when(snapshot.getOwnerUnverified()).thenReturn(ownerUnverified);
+        return snapshot;
     }
 
     @Test

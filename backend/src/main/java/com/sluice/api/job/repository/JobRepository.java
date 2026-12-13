@@ -76,7 +76,26 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
         com.sluice.api.job.domain.JobStatus getStatus();
     }
 
-    java.util.List<Job> findByStatusAndNextRetryAtBeforeOrderByNextRetryAtAsc(
-            com.sluice.api.job.domain.JobStatus status, java.time.Instant nextRetryAt,
+    /** Ids only, without locks: each candidate is then locked and requeued in its own transaction. */
+    @org.springframework.data.jpa.repository.Query("""
+            select j.id from Job j
+            where j.status = com.sluice.api.job.domain.JobStatus.RETRY_WAIT and j.nextRetryAt < :now
+            order by j.nextRetryAt asc
+            """)
+    java.util.List<UUID> findDueRetryIds(
+            @org.springframework.data.repository.query.Param("now") java.time.Instant now,
             org.springframework.data.domain.Pageable pageable);
+
+    /**
+     * Locks one still-due retry. A row another instance already holds is skipped, and a row that instance has
+     * since moved on is no longer returned, so two API instances never requeue the same run.
+     */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT * FROM jobs
+            WHERE id = :id AND status = 'RETRY_WAIT' AND next_retry_at < :now
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    java.util.Optional<Job> lockDueRetry(
+            @org.springframework.data.repository.query.Param("id") UUID id,
+            @org.springframework.data.repository.query.Param("now") java.time.Instant now);
 }

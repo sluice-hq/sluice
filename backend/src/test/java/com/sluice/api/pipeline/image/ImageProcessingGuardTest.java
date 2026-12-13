@@ -85,6 +85,48 @@ class ImageProcessingGuardTest {
     }
 
     @Test
+    void aTruncatedJpegIsPermanentlyInvalidMediaInsteadOfAHalfGreyImage() throws Exception {
+        Path truncated = temporaryDirectory.resolve("cut-short.jpg");
+        Files.write(truncated, ImageTestFixtures.truncatedJpeg());
+
+        InvalidMediaException failure = assertThrows(InvalidMediaException.class,
+                () -> guard.decode(context(truncated, "image/jpeg")));
+
+        assertEquals("Image input cannot be decoded", failure.getMessage());
+    }
+
+    @Test
+    void randomBytesNamedPngAreInvalidMedia() throws Exception {
+        Path notAnImage = temporaryDirectory.resolve("photo.png");
+        Files.write(notAnImage, ImageTestFixtures.randomBytes(4096));
+
+        assertThrows(InvalidMediaException.class, () -> guard.decode(context(notAnImage, "image/png")));
+        assertThrows(InvalidMediaException.class,
+                () -> guard.inspect(stream(ImageTestFixtures.randomBytes(4096))));
+    }
+
+    @Test
+    void aTruncatedPngIsInvalidMedia() throws Exception {
+        byte[] valid = ImageTestFixtures.encode(200, 200, "png");
+        Path truncated = temporaryDirectory.resolve("cut-short.png");
+        Files.write(truncated, Arrays.copyOf(valid, valid.length / 2));
+
+        assertThrows(InvalidMediaException.class, () -> guard.decode(context(truncated, "image/png")));
+    }
+
+    @Test
+    void sizeLimitsStayPlainLimitFailuresAndNotInvalidMedia() throws Exception {
+        Path bomb = temporaryDirectory.resolve("bomb.png");
+        Files.write(bomb, ImageTestFixtures.pngDeclaring(60_000, 60_000));
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> guard.decode(context(bomb, "image/png")));
+
+        assertTrue(failure instanceof ImageProcessingGuard.ImageLimitExceededException);
+        assertTrue(!(failure instanceof InvalidMediaException));
+    }
+
+    @Test
     void fileBackedInspectionMatchesTheStreamBackedResultIncludingTrailingBytes(@TempDir Path dir) throws Exception {
         byte[] png = ImageTestFixtures.encode(13, 7, "png");
         Path webp = dir.resolve("a.webp");

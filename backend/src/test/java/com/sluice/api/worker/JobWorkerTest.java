@@ -12,6 +12,7 @@ import com.sluice.api.pipeline.PipelineEngine;
 import com.sluice.api.pipeline.PipelineResolver;
 import com.sluice.api.pipeline.ProcessingContext;
 import com.sluice.api.pipeline.domain.PipelineVersion;
+import com.sluice.api.pipeline.image.InvalidMediaException;
 import com.sluice.api.pipeline.repository.PipelineVersionRepository;
 import com.sluice.api.storage.StorageService;
 import org.junit.jupiter.api.Test;
@@ -102,6 +103,90 @@ class JobWorkerTest {
 
         verify(fixture.jobs).failJobSystem(fixture.jobId, "invalid_processing_input",
                 "Processing failed permanently");
+        verify(fixture.jobs, never()).scheduleRetry(any(), any(), any(), any());
+    }
+
+    @Test
+    void anUndecodableImageFailsPermanentlyAsInvalidMediaNotStorageUnavailable() throws Exception {
+        FailureFixture fixture = new FailureFixture();
+        doThrow(new InvalidMediaException("Image input cannot be decoded")).when(fixture.engine)
+                .execute(any(com.sluice.api.pipeline.Pipeline.class), any(ProcessingContext.class), any());
+
+        fixture.worker().processJob(new JobMessage(fixture.jobId, fixture.assetId));
+
+        verify(fixture.jobs).failJobSystem(fixture.jobId, "invalid_media", "Processing failed permanently");
+        verify(fixture.jobs, never()).scheduleRetry(any(), any(), any(), any());
+    }
+
+    @Test
+    void aCodecIoFailureIsInvalidMediaButAPlainIoFailureStaysTransient() throws Exception {
+        FailureFixture codec = new FailureFixture();
+        doThrow(new javax.imageio.IIOException("Error reading PNG image data")).when(codec.engine)
+                .execute(any(com.sluice.api.pipeline.Pipeline.class), any(ProcessingContext.class), any());
+        codec.worker().processJob(new JobMessage(codec.jobId, codec.assetId));
+        verify(codec.jobs).failJobSystem(codec.jobId, "invalid_media", "Processing failed permanently");
+        verify(codec.jobs, never()).scheduleRetry(any(), any(), any(), any());
+
+        FailureFixture storage = new FailureFixture();
+        doThrow(new java.io.IOException("connection reset")).when(storage.engine)
+                .execute(any(com.sluice.api.pipeline.Pipeline.class), any(ProcessingContext.class), any());
+        storage.worker().processJob(new JobMessage(storage.jobId, storage.assetId));
+        verify(storage.jobs).scheduleRetry(eq(storage.jobId), eq("storage_unavailable"), any(), any());
+        verify(storage.jobs, never()).failJobSystem(any(), any(), any());
+    }
+
+    @Test
+    void aTruncatedJpegAndRandomBytesNamedPngFailPermanentlyWithoutRetries(@org.junit.jupiter.api.io.TempDir
+                                                                         java.nio.file.Path directory)
+            throws Exception {
+        java.nio.file.Path truncated = directory.resolve("cut-short.jpg");
+        java.nio.file.Files.write(truncated, com.sluice.api.pipeline.image.ImageTestFixtures.truncatedJpeg());
+        java.nio.file.Path noise = directory.resolve("noise.png");
+        java.nio.file.Files.write(noise, com.sluice.api.pipeline.image.ImageTestFixtures.randomBytes(4096));
+
+        for (java.nio.file.Path file : List.of(truncated, noise)) {
+            FailureFixture fixture = new FailureFixture();
+            String mime = file.equals(truncated) ? "image/jpeg" : "image/png";
+            when(fixture.storage.downloadFile("blob-url"))
+                    .thenReturn(new com.sluice.api.pipeline.FileMediaResource(file.toFile(), mime));
+            // The real resize processor and image guard decide what the failure is, not a stubbed exception.
+            org.mockito.Mockito.doAnswer(invocation -> new com.sluice.api.pipeline.processor.ResizeProcessor(
+                            new com.sluice.api.pipeline.image.ImageProcessingGuard(
+                                    5_000_000, 5_000_000, 2_000_000, 2000, 30_000))
+                    .process(invocation.getArgument(1), null))
+                    .when(fixture.engine).execute(any(com.sluice.api.pipeline.Pipeline.class),
+                            any(ProcessingContext.class), any());
+
+            fixture.worker().processJob(new JobMessage(fixture.jobId, fixture.assetId));
+
+            verify(fixture.jobs).failJobSystem(fixture.jobId, "invalid_media", "Processing failed permanently");
+            verify(fixture.jobs, never()).scheduleRetry(any(), any(), any(), any());
+        }
+    }
+
+    @Test
+    void aProcessorSwitchedOffAfterQueueingFailsThePermanentlyWithoutRunning() throws Exception {
+        FailureFixture fixture = new FailureFixture();
+        doThrow(new com.sluice.api.pipeline.ProcessorDisabledException("Processor release is not enabled: resize@2.0.0"))
+                .when(fixture.resolver).requireEnabledForProject(eq(fixture.projectId), any());
+
+        fixture.worker().processJob(new JobMessage(fixture.jobId, fixture.assetId));
+
+        verify(fixture.jobs).failJobSystem(fixture.jobId, "processor_disabled",
+                "A processor used by this pipeline is disabled");
+        verify(fixture.jobs, never()).scheduleRetry(any(), any(), any(), any());
+        verifyNoInteractions(fixture.engine);
+    }
+
+    @Test
+    void aGloballyDisabledProcessorSurfacingFromTheResolverIsAlsoProcessorDisabled() throws Exception {
+        FailureFixture fixture = new FailureFixture();
+        when(fixture.resolver.resolve(any())).thenThrow(
+                new com.sluice.api.pipeline.ProcessorDisabledException("Processor release is globally disabled"));
+
+        fixture.worker().processJob(new JobMessage(fixture.jobId, fixture.assetId));
+
+        verify(fixture.jobs).failJobSystem(eq(fixture.jobId), eq("processor_disabled"), any());
         verify(fixture.jobs, never()).scheduleRetry(any(), any(), any(), any());
     }
 

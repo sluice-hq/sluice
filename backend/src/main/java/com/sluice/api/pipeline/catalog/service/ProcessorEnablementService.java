@@ -101,6 +101,33 @@ public class ProcessorEnablementService {
         return errors;
     }
 
+    /**
+     * Run-time counterpart of {@link #validateDefinition}: "slug@version" for every versioned step whose release is
+     * not currently enabled and usable in the project. One query however many steps the definition has.
+     */
+    @Transactional(readOnly = true)
+    public List<String> findUnavailableReleases(UUID projectId, JsonNode definition) {
+        List<String> unavailable = new ArrayList<>();
+        if (definition == null || !definition.isObject() || !definition.path("steps").isArray()) return unavailable;
+        java.util.Set<String> usable = new java.util.HashSet<>();
+        for (ProjectProcessorReleaseEnablement enablement
+                : enablements.findByProject_IdOrderByProcessorVersion_Definition_SlugAsc(projectId)) {
+            ProcessorVersion release = enablement.getProcessorVersion();
+            if (List.of("PUBLISHED", "DEPRECATED").contains(release.getLifecycleStatus())) {
+                usable.add(release.getDefinition().getSlug() + "@" + release.getSemanticVersion());
+            }
+        }
+        for (JsonNode step : definition.path("steps")) {
+            String slug = step.path("processor").asText("");
+            String version = step.path("version").asText("");
+            String key = slug + "@" + version;
+            if (!slug.isBlank() && !version.isBlank() && !usable.contains(key) && !unavailable.contains(key)) {
+                unavailable.add(key);
+            }
+        }
+        return unavailable;
+    }
+
     private ProcessorVersion requireEnableableRelease(String slug, String version) {
         ProcessorVersion processorVersion = versions.findByDefinitionSlugAndSemanticVersion(slug, version)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown processor release"));

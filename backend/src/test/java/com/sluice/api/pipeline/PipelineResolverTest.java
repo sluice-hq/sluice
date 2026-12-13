@@ -3,10 +3,14 @@ package com.sluice.api.pipeline;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sluice.api.pipeline.catalog.domain.ProcessorVersion;
 import com.sluice.api.pipeline.catalog.repository.ProcessorVersionRepository;
+import com.sluice.api.pipeline.catalog.service.ProcessorEnablementService;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,8 +33,32 @@ class PipelineResolverTest {
     void persistedGlobalDisableBlocksRuntimeResolution() throws Exception {
         registerPersistedStatus("DISABLED");
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ProcessorDisabledException.class,
                 () -> new PipelineResolver(registry, versions).resolve(definition()));
+    }
+
+    @Test
+    void releaseSwitchedOffForTheProjectBlocksRuntimeEvenThoughItStillResolves() throws Exception {
+        UUID projectId = UUID.randomUUID();
+        ProcessorEnablementService enablements = mock(ProcessorEnablementService.class);
+        when(enablements.findUnavailableReleases(projectId, definition())).thenReturn(java.util.List.of("resize@1.0.0"));
+        PipelineResolver resolver = new PipelineResolver(registry, versions, enablements);
+
+        ProcessorDisabledException failure = assertThrows(ProcessorDisabledException.class,
+                () -> resolver.requireEnabledForProject(projectId, definition()));
+
+        assertTrue(failure.getMessage().contains("resize@1.0.0"));
+    }
+
+    @Test
+    void releasesStillEnabledForTheProjectPass() throws Exception {
+        UUID projectId = UUID.randomUUID();
+        ProcessorEnablementService enablements = mock(ProcessorEnablementService.class);
+        when(enablements.findUnavailableReleases(projectId, definition())).thenReturn(java.util.List.of());
+
+        new PipelineResolver(registry, versions, enablements).requireEnabledForProject(projectId, definition());
+        // Without the enablement service (worker unit tests, legacy wiring) nothing is checked.
+        new PipelineResolver(registry, versions).requireEnabledForProject(projectId, definition());
     }
 
     private void registerPersistedStatus(String status) {
