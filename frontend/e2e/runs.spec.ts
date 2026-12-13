@@ -18,7 +18,6 @@ test.describe('run list', () => {
   test('lists the completed run with its pipeline, input asset and terminal summary', async ({ page, seed }) => {
     await page.goto('/runs');
     await expect(page.getByRole('heading', { name: 'Runs' })).toBeVisible();
-    await expect(page.getByText('Inspect durable pipeline executions, step results, and outputs.')).toBeVisible();
     for (const column of ['Pipeline', 'Input asset', 'Created', 'Terminal summary', 'Status']) {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
     }

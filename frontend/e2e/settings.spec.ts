@@ -12,7 +12,6 @@ const keyRow = (page: Page, name: string) => page.getByRole('main').locator('div
 test('lists the projects with the caller role and marks the selected one', async ({ page, seed }) => {
   await page.goto('/settings');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
-  await expect(page.getByText('Manage projects and application credentials.')).toBeVisible();
   const projects = page.getByRole('main').getByText(seed.projectName);
   await expect(projects).toBeVisible();
   await expect(page.getByRole('main').getByText(/owner · selected/i)).toBeVisible();

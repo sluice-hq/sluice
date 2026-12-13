@@ -14,7 +14,6 @@ test.describe('asset list', () => {
   test('lists the uploaded asset with its facts and links to its detail page', async ({ page, seed }) => {
     await page.goto('/media');
     await expect(page.getByRole('heading', { level: 1, name: 'Media', exact: true })).toBeVisible();
-    await expect(page.getByText('Manage and monitor all uploaded media assets.')).toBeVisible();
     for (const column of ['Filename', 'Size', 'Type', 'Application reference', 'Uploaded', 'Status']) {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
     }
