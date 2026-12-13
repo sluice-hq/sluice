@@ -28,7 +28,7 @@ Pipelines are built from versioned processors (validate, resize, strip metadata,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
-  <img src="docs/screenshots/overview-light.webp" alt="Sluice Overview page for the marketplace-prod project, showing run counts, recent assets and recent jobs">
+  <img src="docs/screenshots/overview-light.webp" alt="Sluice Overview page for the marketplace-prod project, showing totals, recent media and recent runs">
 </picture>
 
 <p><sub>Overview</sub></p>
@@ -44,13 +44,20 @@ Pipelines are built from versioned processors (validate, resize, strip metadata,
     </td>
     <td width="50%">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.webp">
-  <img src="docs/screenshots/landing-light.webp" alt="Sluice landing page">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/media-dark.webp">
+  <img src="docs/screenshots/media-light.webp" alt="Sluice Media page with filters and the uploaded listing photos">
 </picture>
-      <p><sub>Landing page</sub></p>
+      <p><sub>Media</sub></p>
     </td>
   </tr>
 </table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/landing-dark.webp">
+  <img src="docs/screenshots/landing-light.webp" alt="Sluice landing page">
+</picture>
+
+<p><sub>Landing page</sub></p>
 
 The images are generated from fixture data with no backend running. See [frontend/README.md](frontend/README.md).
 

@@ -7,7 +7,7 @@ Spec files are in this folder. "golden" is `golden-path.spec.ts` (one long journ
 rather than named). Every console spec signs in as the shared user that `auth.setup.ts` seeds once (a project,
 four enabled processor releases, one published pipeline, one uploaded PNG and one completed run). Specs that
 need a state the seed cannot provide (empty project, failures, long lists, in-progress runs) mock the dashboard
-API responses for that page only.
+API responses for that page only. The overview and the three list pages load their first data on the server, which a mock cannot see, so those specs call `skipServerPrefetch` (support/prefetch.ts) before the first visit.
 
 Coverage that applies to every route: `routes.spec.ts` loads each route, requires exactly one `h1` (or the
 count pinned in `a11y-baseline.json`), no page errors, no unexpected console errors, and no axe violation that
@@ -121,7 +121,8 @@ out, every console route must end on `/login`.
 | Capability | Spec | Test |
 | --- | --- | --- |
 | Five headline numbers | overview | shows the five headline numbers for the selected project |
-| Recent assets, recent runs, system health and "View All" links | overview | lists recent assets, recent runs and service health, each with a "View All" link |
+| Each count opens the list it counts | overview | each count opens the list it counts |
+| Recent media, recent runs, system health and "View all" links | overview | lists recent media, recent runs and service health, each list with a "View all" link |
 | First-run checklist and its links | overview | the first-run checklist reflects what the project has done and links to each step |
 | Checklist hidden once everything is done | overview | the checklist disappears once a key, a pipeline and a run all exist |
 | Checklist for a brand-new project | golden | first overview step |
@@ -133,11 +134,11 @@ out, every console route must end on `/login`.
 
 | Capability | Spec | Test |
 | --- | --- | --- |
-| List with facts and link to detail | assets | lists the uploaded asset with its facts and links to its detail page |
+| List with facts and link to detail | assets | lists the uploaded media with its facts and links to its detail page |
 | Filename search with applied-filter chip and clear | assets | the filename search narrows the list, shows the applied filter, and can be cleared |
 | Status and media-family filters, kept across a reload | assets | status and media-family filters apply together and survive a reload |
 | Date range validation | assets | rejects a date range that ends before it starts |
-| First-use empty state | assets | shows the first-use empty state when the project has no assets |
+| First-use empty state | assets | shows the first-use empty state when the project has no media |
 | Failed load and reset | assets | reports a failed load and offers a reset |
 | "Test a pipeline" button | assets | "Test a pipeline" opens the upload page |
 | Previous and Next paging | assets | pages through a long list with Previous and Next |
@@ -237,7 +238,7 @@ out, every console route must end on `/login`.
 | Capability | Spec | Test |
 | --- | --- | --- |
 | Governed runs with decision, provider and pipeline | governance | lists governed runs with their decision, provider and pipeline |
-| Decision filter (ALLOW, REVIEW, BLOCK) as a removable chip | governance | the decision filter offers ALLOW, REVIEW and BLOCK and applies as a removable chip |
+| Decision filter (allowed, in review, blocked) as a removable chip | governance | the decision filter offers allowed, in review and blocked and applies as a removable chip |
 | Removing one chip keeps the others | governance | removing one chip keeps the other filters |
 | Date range validation | governance | rejects a date range that ends before it starts |
 | Decision links to its run and back with the same filters | governance | a decision links to its run and the run links back with the same filters |

@@ -26,15 +26,15 @@ interface Shot {
   height?: number;
 }
 
-// Pages shown in the README today. Media, Policies and sign-in join once their redesign lands (PRs 1.3 and 1.4),
+// Pages shown in the README today. Policies and sign-in join once their redesign lands (PR 1.4),
 // so the committed images never show a page mid-redesign. Add a name here to capture it again.
-const README_PAGES = new Set(['landing', 'overview', 'decisions']);
+const README_PAGES = new Set(['landing', 'overview', 'decisions', 'media']);
 
 const ALL_SHOTS: Shot[] = [
   { name: 'landing', path: '/', signedIn: false, height: 1000, ready: (page) => expect(page.getByRole('heading', { level: 1 })).toBeVisible() },
   { name: 'login', path: '/login', signedIn: false, ready: (page) => expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible() },
   { name: 'overview', path: '/app', signedIn: true, ready: (page) => expect(page.getByRole('link', { name: 'oak-dresser-front.jpg' }).or(page.getByText('oak-dresser-front.jpg')).first()).toBeVisible() },
-  { name: 'decisions', path: '/decisions', signedIn: true, ready: (page) => expect(page.getByText('Showing 1-20 of 1237 decisions')).toBeVisible() },
+  { name: 'decisions', path: '/decisions', signedIn: true, ready: (page) => expect(page.getByText('Showing 1-20 of 1,237 decisions')).toBeVisible() },
   { name: 'media', path: '/media', signedIn: true, ready: (page) => expect(page.getByRole('link', { name: 'oak-dresser-front.jpg' })).toBeVisible() },
   {
     name: 'policies', path: '/policies', signedIn: true,

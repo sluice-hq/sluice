@@ -20,6 +20,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { sessionQuery, type Session } from '@/api/session';
+import { useProjectRepair } from '@/hooks/useProjectRepair';
 import { csrfFetch } from '@/lib/csrf';
 import { cn } from '@/lib/utils';
 import { SluiceBrand } from '@/components/brand/SluiceBrand';
@@ -57,18 +59,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [sessionError, setSessionError] = useState('');
   const [sessionMessage, setSessionMessage] = useState('');
   const collapsed = useSyncExternalStore(subscribeToRail, () => readRailCollapsed(), () => false);
-  const { data: session, isLoading, isFetching, isError } = useQuery<Session>({
-    queryKey: ['session'],
-    queryFn: async () => {
-      const response = await fetch('/api/session', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Not signed in');
-      return response.json();
-    },
-    retry: false,
-    // While verification is pending, always re-read the session on return so a just-verified user is not bounced
-    // back to /verify-email by a cached "required" answer.
-    staleTime: (query) => (query.state.data?.emailVerificationRequired ? 0 : 30_000),
-  });
+  const { data: session, isLoading, isFetching, isError, dataUpdatedAt } = useQuery(sessionQuery);
+  useProjectRepair(session, dataUpdatedAt);
   // Act only on a settled answer; a refetch of a cached "required" session may be about to say otherwise.
   const verificationRequired = Boolean(session?.emailVerificationRequired) && !isFetching;
 
@@ -412,12 +404,4 @@ function AccountMenu({
       )}
     </div>
   );
-}
-
-interface Session {
-  user: { id: string; email: string; createdAt: string };
-  projects: Array<{ id: string; name: string; role: string }>;
-  selectedProjectId?: string;
-  emailVerified?: boolean;
-  emailVerificationRequired?: boolean;
 }

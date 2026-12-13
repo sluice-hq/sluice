@@ -1,8 +1,5 @@
 {
   "axe": {
-    "/app": [
-      "scrollable-region-focusable"
-    ],
     "/media/upload": [
       "label"
     ]

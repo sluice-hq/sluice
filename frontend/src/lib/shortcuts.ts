@@ -11,6 +11,7 @@ export interface ShortcutInfo {
 export const globalShortcuts: readonly ShortcutInfo[] = [
   { id: 'palette', keys: ['Mod', 'K'], description: 'Search or jump to a page' },
   { id: 'help', keys: ['?'], description: 'Show keyboard shortcuts' },
+  { id: 'rows', keys: ['J', 'K'], description: 'Move to the next or previous row in a table' },
   { id: 'close', keys: ['Esc'], description: 'Close a dialog or menu' },
 ];
 

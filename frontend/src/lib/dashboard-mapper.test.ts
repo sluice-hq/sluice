@@ -19,21 +19,35 @@ function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview
 }
 
 describe('mapDashboardOverview', () => {
-  it('maps the counters to the five KPI cards with their fixed titles and descriptions', () => {
-    const { kpis } = mapDashboardOverview(overview());
-    expect(kpis.assets).toEqual({ title: 'Assets', value: (1234).toLocaleString(), description: 'Stored in this project' });
-    expect(kpis.jobsRunning).toEqual({ title: 'Jobs Running', value: '2', description: 'Currently processing' });
-    expect(kpis.successRate).toEqual({ title: 'Success Rate', value: '90%', description: 'Across terminal runs' });
-    expect(kpis.queueDepth).toEqual({ title: 'Queue Depth', value: '3', description: 'Queued or waiting to retry' });
-    // The view-model key is "failedToday" but the card says "Failed Runs" and counts every failure in the project.
-    expect(kpis.failedToday).toEqual({ title: 'Failed Runs', value: '1', description: 'Across this project' });
+  it('maps the counters to the five stats with their labels and the list each one opens', () => {
+    const { stats } = mapDashboardOverview(overview());
+    expect(stats.media).toEqual({ label: 'Media', value: '1,234', href: '/media' });
+    expect(stats.running).toEqual({ label: 'Running', value: '2', href: '/runs?status=RUNNING' });
+    // Queued adds QUEUED and RETRY_WAIT, which no single status filter lists, so it does not link.
+    expect(stats.queued).toEqual({ label: 'Queued', value: '3' });
+    expect(stats.queued).not.toHaveProperty('href');
+    // The success rate is a ratio, so there is no list behind it.
+    expect(stats.successRate).toEqual({ label: 'Success rate', value: '90%' });
+    expect(stats.failed).toEqual({ label: 'Failed', value: '1', href: '/runs?status=FAILED' });
+  });
+
+  it('groups thousands in every count, the same on the server and in the browser', () => {
+    const { stats } = mapDashboardOverview(overview({ runningJobs: 12_345, queuedJobs: 1_000, failedJobs: 4_567_890 }));
+    expect(stats.running.value).toBe('12,345');
+    expect(stats.queued.value).toBe('1,000');
+    expect(stats.failed.value).toBe('4,567,890');
+  });
+
+  it('keeps the old names out of the labels', () => {
+    const labels = Object.values(mapDashboardOverview(overview()).stats).map((stat) => stat.label).join(' ');
+    expect(labels).not.toMatch(/asset|job/i);
   });
 
   it('passes the recent lists and the health services through unchanged', () => {
     const dto = overview();
     const mapped = mapDashboardOverview(dto);
-    expect(mapped.recentAssets).toBe(dto.recentAssets);
-    expect(mapped.recentJobs).toBe(dto.recentJobs);
+    expect(mapped.recentMedia).toBe(dto.recentAssets);
+    expect(mapped.recentRuns).toBe(dto.recentJobs);
     expect(mapped.systemHealth).toBe(dto.systemHealth);
   });
 
@@ -44,26 +58,26 @@ describe('mapDashboardOverview', () => {
       systemHealth: undefined as unknown as DashboardOverview['systemHealth'],
     });
     const mapped = mapDashboardOverview(dto);
-    expect(mapped.recentAssets).toEqual([]);
-    expect(mapped.recentJobs).toEqual([]);
+    expect(mapped.recentMedia).toEqual([]);
+    expect(mapped.recentRuns).toEqual([]);
     expect(mapped.systemHealth).toEqual([]);
   });
 
   it('shows zero for empty counters', () => {
-    const { kpis } = mapDashboardOverview(overview({ totalAssets: 0, runningJobs: 0, queuedJobs: 0, failedJobs: 0, completedJobs: 0 }));
-    expect(kpis.assets.value).toBe('0');
-    expect(kpis.jobsRunning.value).toBe('0');
-    expect(kpis.queueDepth.value).toBe('0');
-    expect(kpis.failedToday.value).toBe('0');
+    const { stats } = mapDashboardOverview(overview({ totalAssets: 0, runningJobs: 0, queuedJobs: 0, failedJobs: 0, completedJobs: 0 }));
+    expect(stats.media.value).toBe('0');
+    expect(stats.running.value).toBe('0');
+    expect(stats.queued.value).toBe('0');
+    expect(stats.failed.value).toBe('0');
   });
 
   it('reports a 0% success rate when no run has finished (not 100%, not NaN)', () => {
-    expect(mapDashboardOverview(overview({ completedJobs: 0, failedJobs: 0 })).kpis.successRate.value).toBe('0%');
+    expect(mapDashboardOverview(overview({ completedJobs: 0, failedJobs: 0 })).stats.successRate.value).toBe('0%');
   });
 
   it('rounds the success rate to a whole percent over completed and failed runs only', () => {
     const rate = (completedJobs: number, failedJobs: number) =>
-      mapDashboardOverview(overview({ completedJobs, failedJobs, runningJobs: 50, queuedJobs: 50 })).kpis.successRate.value;
+      mapDashboardOverview(overview({ completedJobs, failedJobs, runningJobs: 50, queuedJobs: 50 })).stats.successRate.value;
     expect(rate(1, 2)).toBe('33%');
     expect(rate(2, 1)).toBe('67%');
     expect(rate(5, 0)).toBe('100%');
@@ -72,29 +86,29 @@ describe('mapDashboardOverview', () => {
   });
 
   it('shows a dash, never "NaN%", when a count is missing', () => {
-    const rate = (dto: Partial<DashboardOverview>) => mapDashboardOverview(overview(dto)).kpis.successRate.value;
+    const rate = (dto: Partial<DashboardOverview>) => mapDashboardOverview(overview(dto)).stats.successRate.value;
     expect(rate({ completedJobs: undefined as unknown as number })).toBe('\u2014');
     expect(rate({ failedJobs: undefined as unknown as number })).toBe('\u2014');
     expect(rate({ completedJobs: null as unknown as number, failedJobs: 4 })).toBe('\u2014');
     expect(rate({ completedJobs: Number.NaN })).toBe('\u2014');
   });
 
-  it('never renders "NaN" in any card, whatever the API leaves out', () => {
+  it('never renders "NaN" in any stat, whatever the API leaves out', () => {
     const empty = mapDashboardOverview({} as DashboardOverview);
-    const values = Object.values(empty.kpis).map((kpi) => kpi.value);
+    const values = Object.values(empty.stats).map((stat) => stat.value);
     expect(values.join(' ')).not.toContain('NaN');
-    expect(empty.kpis.successRate.value).toBe('\u2014');
+    expect(empty.stats.successRate.value).toBe('\u2014');
   });
 
   it('treats a negative terminal total like zero rather than dividing by it', () => {
-    expect(mapDashboardOverview(overview({ completedJobs: -3, failedJobs: 3 })).kpis.successRate.value).toBe('0%');
+    expect(mapDashboardOverview(overview({ completedJobs: -3, failedJobs: 3 })).stats.successRate.value).toBe('0%');
   });
 
   it('shows a missing plain counter as 0', () => {
     const dto = overview({ totalAssets: undefined as unknown as number, runningJobs: undefined as unknown as number });
-    const { kpis } = mapDashboardOverview(dto);
-    expect(kpis.assets.value).toBe('0');
-    expect(kpis.jobsRunning.value).toBe('0');
+    const { stats } = mapDashboardOverview(dto);
+    expect(stats.media.value).toBe('0');
+    expect(stats.running.value).toBe('0');
   });
 
   it('does not use totalJobs for any card', () => {

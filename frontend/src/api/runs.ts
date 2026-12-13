@@ -18,21 +18,29 @@ function localDateBoundary(value: string, nextDay: boolean): string {
   return boundary.toISOString();
 }
 
-export function getRuns(page = 0, size = 20, filters: RunFilters = {}): Promise<Page<RunDetails>> {
+export function runsPath(page = 0, size = 20, filters: RunFilters = {}): string {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   params.append('sort', 'createdAt,desc');
   params.append('sort', 'id,desc');
   Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, String(value)); });
-  return fetchApi<Page<RunDetails>>(`/runs?${params.toString()}`);
+  return `/runs?${params.toString()}`;
 }
 
-export function getGovernanceRuns(page = 0, size = 20, filters: GovernanceRunFilters = {}): Promise<Page<RunDetails>> {
-  return getRuns(page, size, {
+export function governanceRunsPath(page = 0, size = 20, filters: GovernanceRunFilters = {}): string {
+  return runsPath(page, size, {
     ...filters,
     from: filters.from ? localDateBoundary(filters.from, false) : undefined,
     to: filters.to ? localDateBoundary(filters.to, true) : undefined,
     governanceOnly: true,
   });
+}
+
+export function getRuns(page = 0, size = 20, filters: RunFilters = {}): Promise<Page<RunDetails>> {
+  return fetchApi<Page<RunDetails>>(runsPath(page, size, filters));
+}
+
+export function getGovernanceRuns(page = 0, size = 20, filters: GovernanceRunFilters = {}): Promise<Page<RunDetails>> {
+  return fetchApi<Page<RunDetails>>(governanceRunsPath(page, size, filters));
 }
 
 export function getRun(id: string): Promise<RunDetails> {

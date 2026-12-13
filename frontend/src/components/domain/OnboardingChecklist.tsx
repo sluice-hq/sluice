@@ -32,7 +32,9 @@ export function OnboardingChecklist() {
 
   const loading = sessionQuery.isLoading || keysQuery.isLoading || pipelinesQuery.isLoading || runsQuery.isLoading;
   const failed = sessionQuery.isError || keysQuery.isError || pipelinesQuery.isError || runsQuery.isError;
-  if (loading) return <div className="h-40 animate-pulse rounded-xl border border-border bg-card/60" aria-label="Loading onboarding progress" />;
+  // Most projects finished onboarding long ago and render nothing here, so a placeholder would only push the
+  // overview down and then snap it back on every visit. A new project's checklist appears once its data is in.
+  if (loading) return null;
   if (failed || !projectId) {
     return <div role="alert" className="rounded-xl border border-block-line bg-block-subtle p-4 text-sm text-destructive">Onboarding progress could not be loaded. Refresh to try again.</div>;
   }
