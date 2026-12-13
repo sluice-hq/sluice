@@ -25,3 +25,8 @@ npm run test:e2e
 ```
 
 Authenticated state-changing proxy requests use the `X-Sluice-CSRF` double-submit token in addition to the HttpOnly session cookie.
+
+## README screenshots
+
+`npm run build`, then `npm run screenshots` rewrites `../docs/screenshots` from fixture data (no backend); set `SCREENSHOT_BROWSER_CHANNEL=msedge` to use an installed browser instead of bundled Chromium.
+The fixtures are in `e2e/screenshots/fixtures.ts`, and `npm run test:e2e` does not run this spec.
