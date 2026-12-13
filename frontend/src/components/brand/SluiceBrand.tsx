@@ -33,7 +33,7 @@ export function SluiceBrand({
       )}
     >
       <Image
-        src="/logo-4.png"
+        src="/sluice-mark.svg"
         alt=""
         width={42}
         height={42}

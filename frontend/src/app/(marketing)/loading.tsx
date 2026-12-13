@@ -1,0 +1,15 @@
+import { CenteredPage } from '@/components/layout/CenteredPage';
+import { Skeleton } from '@/components/ui/skeleton';
+
+export default function MarketingLoading() {
+  return (
+    <CenteredPage>
+      <div className="space-y-4" aria-busy="true">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">Loading</span>
+    </CenteredPage>
+  );
+}

@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { SluiceBrand } from '@/components/brand/SluiceBrand';
 import { ActionStatus } from '@/components/ui/action-status';
 import { AppShellSkeleton } from '@/components/layout/AppShellSkeleton';
+import { navigateWithReload } from '@/lib/navigation';
 
 const navigation = [
   { name: 'Overview', href: '/app', icon: LayoutDashboard },
@@ -34,10 +35,6 @@ const navigation = [
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-const publicRoutes = new Set([
-  '/', '/login', '/signup', '/verify-email', '/verify-email/confirm', '/forgot-password', '/reset-password',
-]);
-
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -46,7 +43,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [sessionAction, setSessionAction] = useState<'project' | 'logout' | null>(null);
   const [sessionError, setSessionError] = useState('');
   const [sessionMessage, setSessionMessage] = useState('');
-  const publicRoute = publicRoutes.has(pathname);
   const { data: session, isLoading, isFetching, isError } = useQuery<Session>({
     queryKey: ['session'],
     queryFn: async () => {
@@ -54,7 +50,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       if (!response.ok) throw new Error('Not signed in');
       return response.json();
     },
-    enabled: !publicRoute,
     retry: false,
     // While verification is pending, always re-read the session on return so a just-verified user is not bounced
     // back to /verify-email by a cached "required" answer.
@@ -64,13 +59,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const verificationRequired = Boolean(session?.emailVerificationRequired) && !isFetching;
 
   useEffect(() => {
-    if (!publicRoute && isError) router.replace('/login');
-  }, [isError, publicRoute, router]);
+    if (isError) router.replace('/login');
+  }, [isError, router]);
 
-  // /verify-email is a public route, so it renders without this check and cannot redirect back to itself.
+  // /verify-email lives outside the console layout, so it renders without this check and cannot redirect back to itself.
   useEffect(() => {
-    if (!publicRoute && verificationRequired) router.replace('/verify-email');
-  }, [publicRoute, router, verificationRequired]);
+    if (verificationRequired) router.replace('/verify-email');
+  }, [router, verificationRequired]);
 
   useEffect(() => {
     if (!sessionMessage || sessionAction) return;
@@ -78,7 +73,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [sessionAction, sessionMessage]);
 
-  if (publicRoute) return children;
   if (isLoading || !session || session.emailVerificationRequired) {
     // An unverified session is refused by the API everywhere except /auth/me, so render no app pages for it.
     return <AppShellSkeleton />;
@@ -116,7 +110,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const response = await csrfFetch('/api/session/logout', { method: 'POST' });
       if (!response.ok) throw new Error('Could not sign out. Please try again.');
       queryClient.removeQueries({ queryKey: ['session'] });
-      router.replace('/login'); router.refresh();
+      navigateWithReload('/login');
     } catch (cause) {
       setSessionMessage('');
       setSessionError(cause instanceof Error ? cause.message : 'Could not sign out.');

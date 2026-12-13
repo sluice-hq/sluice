@@ -84,6 +84,33 @@ export function backendResponseHeaders(response: Response): Headers {
   return headers;
 }
 
+// Response headers the dashboard proxy hands back to the browser. Everything else the backend sends (cookies,
+// CORS and security headers, hop-by-hop headers) stays on the server.
+const PROXIED_RESPONSE_HEADERS = [
+  'retry-after', 'cache-control', 'content-disposition', 'etag', 'location', 'x-request-id',
+] as const;
+
+export function proxiedResponseHeaders(response: Response): Headers {
+  const headers = new Headers();
+  headers.set('content-type', response.headers.get('content-type') || 'application/json');
+  for (const name of PROXIED_RESPONSE_HEADERS) {
+    const value = response.headers.get(name);
+    if (!value) continue;
+    // Keep a redirect or creation link on the dashboard origin instead of pointing the browser at the API host.
+    headers.set(name, name === 'location' && value.startsWith(`${API_URL}/`)
+      ? `/api/backend${value.slice(API_URL.length)}`
+      : value);
+  }
+  return headers;
+}
+
+export function upstreamUnavailable(): Response {
+  return Response.json(
+    { status: 502, code: 'upstream_unavailable', detail: 'The Sluice API could not be reached.' },
+    { status: 502, headers: { 'content-type': 'application/problem+json' } },
+  );
+}
+
 // Server-only: the proxy token must never reach a browser. The API accepts X-Sluice-Client-IP only
 // together with the matching token, so this must be called solely from route handlers and server code.
 export function forwardedClientHeaders(request: NextRequest): Record<string, string> {

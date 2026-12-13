@@ -71,12 +71,26 @@ describe('mapDashboardOverview', () => {
     expect(rate(1, 199)).toBe('1%'); // 0.5% rounds up
   });
 
-  it('QUIRK: a missing completed or failed count produces "NaN%" for the success rate', () => {
-    const dto = overview({ completedJobs: undefined as unknown as number });
-    expect(mapDashboardOverview(dto).kpis.successRate.value).toBe('NaN%');
+  it('shows a dash, never "NaN%", when a count is missing', () => {
+    const rate = (dto: Partial<DashboardOverview>) => mapDashboardOverview(overview(dto)).kpis.successRate.value;
+    expect(rate({ completedJobs: undefined as unknown as number })).toBe('\u2014');
+    expect(rate({ failedJobs: undefined as unknown as number })).toBe('\u2014');
+    expect(rate({ completedJobs: null as unknown as number, failedJobs: 4 })).toBe('\u2014');
+    expect(rate({ completedJobs: Number.NaN })).toBe('\u2014');
   });
 
-  it('QUIRK: a missing counter is shown as 0 rather than flagged', () => {
+  it('never renders "NaN" in any card, whatever the API leaves out', () => {
+    const empty = mapDashboardOverview({} as DashboardOverview);
+    const values = Object.values(empty.kpis).map((kpi) => kpi.value);
+    expect(values.join(' ')).not.toContain('NaN');
+    expect(empty.kpis.successRate.value).toBe('\u2014');
+  });
+
+  it('treats a negative terminal total like zero rather than dividing by it', () => {
+    expect(mapDashboardOverview(overview({ completedJobs: -3, failedJobs: 3 })).kpis.successRate.value).toBe('0%');
+  });
+
+  it('shows a missing plain counter as 0', () => {
     const dto = overview({ totalAssets: undefined as unknown as number, runningJobs: undefined as unknown as number });
     const { kpis } = mapDashboardOverview(dto);
     expect(kpis.assets.value).toBe('0');

@@ -45,21 +45,16 @@ The entrypoint attaches it only when an Application Insights connection string i
 
 | Component | Resolved version | License | Upstream source |
 |---|---:|---|---|
-| `@base-ui/react` | 1.7.0 | MIT | [mui/base-ui](https://github.com/mui/base-ui) |
-| `@hookform/resolvers` | 5.7.1 | MIT | [react-hook-form/resolvers](https://github.com/react-hook-form/resolvers) |
-| `@tanstack/react-query` | 5.101.4 | MIT | [TanStack/query](https://github.com/TanStack/query) |
+| `@base-ui/react` | 1.9.0 | MIT | [mui/base-ui](https://github.com/mui/base-ui) |
+| `@tanstack/react-query` | 5.108.7 | MIT | [TanStack/query](https://github.com/TanStack/query) |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | [joe-bell/cva](https://github.com/joe-bell/cva) |
 | `clsx` | 2.1.1 | MIT | [lukeed/clsx](https://github.com/lukeed/clsx) |
-| `lodash` | 4.18.1 | MIT | [lodash/lodash](https://github.com/lodash/lodash) |
-| `lucide-react` | 1.28.0 | ISC | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) |
-| `next` | 16.3.0 | MIT | [vercel/next.js](https://github.com/vercel/next.js) |
-| `react` | 19.2.8 | MIT | [facebook/react](https://github.com/facebook/react) |
-| `react-dom` | 19.2.8 | MIT | [facebook/react](https://github.com/facebook/react) |
-| `react-hook-form` | 7.84.0 | MIT | [react-hook-form/react-hook-form](https://github.com/react-hook-form/react-hook-form) |
-| `shadcn` | 4.16.1 | MIT | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) |
+| `lucide-react` | 1.91.0 | ISC | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) |
+| `next` | 16.5.1 | MIT | [vercel/next.js](https://github.com/vercel/next.js) |
+| `react` | 19.3.1 | MIT | [facebook/react](https://github.com/facebook/react) |
+| `react-dom` | 19.3.1 | MIT | [facebook/react](https://github.com/facebook/react) |
 | `tailwind-merge` | 3.6.0 | MIT | [dcastil/tailwind-merge](https://github.com/dcastil/tailwind-merge) |
 | `tw-animate-css` | 1.4.0 | MIT | [Wombosvideo/tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) |
-| `zod` | 4.4.3 | MIT | [colinhacks/zod](https://github.com/colinhacks/zod) |
 
 ## Backend build and test tooling
 
@@ -86,16 +81,21 @@ runtime dependencies.
 
 | Component | Resolved version | License | Upstream source |
 |---|---:|---|---|
-| `@playwright/test` | 1.62.1 | Apache-2.0 | [microsoft/playwright](https://github.com/microsoft/playwright) |
-| `@tailwindcss/postcss` | 4.3.3 | MIT | [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss) |
-| `@types/lodash` | 4.17.25 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
-| `@types/node` | 20.19.43 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
-| `@types/react` | 19.2.18 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
-| `@types/react-dom` | 19.2.4 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| `@axe-core/playwright` | 4.14.1 | MPL-2.0 | [dequelabs/axe-core-npm](https://github.com/dequelabs/axe-core-npm) |
+| `@playwright/test` | 1.66.0 | Apache-2.0 | [microsoft/playwright](https://github.com/microsoft/playwright) |
+| `@tailwindcss/postcss` | 4.3.5 | MIT | [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss) |
+| `@testing-library/dom` | 10.4.2 | MIT | [testing-library/dom-testing-library](https://github.com/testing-library/dom-testing-library) |
+| `@testing-library/react` | 16.3.3 | MIT | [testing-library/react-testing-library](https://github.com/testing-library/react-testing-library) |
+| `@types/node` | 24.19.5 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| `@types/react` | 19.3.3 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| `@types/react-dom` | 19.3.0 | MIT | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| `babel-plugin-react-compiler` | 1.0.0 | MIT | [facebook/react](https://github.com/facebook/react) |
 | `eslint` | 9.39.5 | MIT | [eslint/eslint](https://github.com/eslint/eslint) |
-| `eslint-config-next` | 16.3.0 | MIT | [vercel/next.js](https://github.com/vercel/next.js) |
-| `tailwindcss` | 4.3.3 | MIT | [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss) |
+| `eslint-config-next` | 16.5.1 | MIT | [vercel/next.js](https://github.com/vercel/next.js) |
+| `jsdom` | 31.2.0 | MIT | [jsdom/jsdom](https://github.com/jsdom/jsdom) |
+| `tailwindcss` | 4.3.5 | MIT | [tailwindlabs/tailwindcss](https://github.com/tailwindlabs/tailwindcss) |
 | `typescript` | 5.9.3 | Apache-2.0 | [microsoft/TypeScript](https://github.com/microsoft/TypeScript) |
+| `vitest` | 5.1.2 | MIT | [vitest-dev/vitest](https://github.com/vitest-dev/vitest) |
 
 ## Upstream attribution notices
 

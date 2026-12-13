@@ -44,7 +44,7 @@ export function mapDashboardOverview(dto: DashboardOverview): DashboardOverviewV
       },
       successRate: {
         title: 'Success Rate',
-        value: `${successRate(dto.completedJobs, dto.failedJobs)}%`,
+        value: successRate(dto.completedJobs, dto.failedJobs),
         description: 'Across terminal runs',
       },
       queueDepth: {
@@ -64,7 +64,11 @@ export function mapDashboardOverview(dto: DashboardOverview): DashboardOverviewV
   };
 }
 
-function successRate(completed: number, failed: number): number {
-  const terminal = completed + failed;
-  return terminal === 0 ? 0 : Math.round((completed / terminal) * 100);
+const MISSING = '\u2014';
+
+// "0%" when no run has finished yet; an em dash when the API left out a count, so a gap never shows as "NaN%".
+function successRate(completed: number | undefined, failed: number | undefined): string {
+  if (!Number.isFinite(completed) || !Number.isFinite(failed)) return MISSING;
+  const terminal = completed! + failed!;
+  return terminal <= 0 ? '0%' : `${Math.round((completed! / terminal) * 100)}%`;
 }

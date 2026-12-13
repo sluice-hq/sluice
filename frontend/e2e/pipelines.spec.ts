@@ -108,7 +108,7 @@ test('an existing published pipeline opens read-only with its version history an
   await expect(page.getByRole('button', { name: new RegExp(seed.pipelineName) })).toContainText('Published v1');
 });
 
-test('validating a draft with an invalid configuration reports the problems by path, and publishing it is refused', async ({ page }) => {
+test('validating a draft with an invalid configuration reports the problems by path, and Publish stays disabled until it validates again', async ({ page }) => {
   await page.goto('/pipelines');
   await page.getByLabel('Name').fill(`Invalid draft ${Date.now()}`);
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
@@ -125,28 +125,53 @@ test('validating a draft with an invalid configuration reports the problems by p
   await expect(page.getByText('1 validation issue(s)')).toBeVisible();
   await expect(page.getByText('/steps/0/config/quality: Configuration value exceeds the allowed maximum.')).toBeVisible();
 
-  // QUIRK: Publish stays available after a failed validation; the confirmation step is the only guard.
-  await page.getByRole('button', { name: 'Publish immutable version' }).click();
-  await page.getByRole('button', { name: 'Confirm publish' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Pipeline validation failed.' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Published an immutable version' })).toHaveCount(0);
+  // Publish stays disabled after a failed validation, and editing and saving alone does not bring it back.
+  const publish = page.getByRole('button', { name: 'Publish immutable version' });
+  await expect(publish).toBeDisabled();
+  definition.steps = [{ id: 'encode', processor: 'webp', version: '2.0.0', config: { quality: 80 } }];
+  await editor.fill(JSON.stringify(definition));
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
+  await expect(publish).toBeDisabled();
+
+  // Only a validation that passes enables it again.
+  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'ready to publish' })).toBeVisible();
+  await expect(publish).toBeEnabled();
 });
 
-test('the form fixes the slug, and a save that conflicts is reported without discarding the draft', async ({ page }) => {
-  // QUIRK: the form shows a disabled slug of "my-pipeline"; only the JSON editor can change it. A second new
-  // pipeline saved from the form in the same project is therefore a 409 from the API, which is mocked here.
+test('a new pipeline derives its slug from its name, the slug stays editable, and a conflicting save is reported without discarding the draft', async ({ page }) => {
+  // A second pipeline saved from the form in the same project would clash if the slug were fixed; the conflict
+  // itself is mocked here so no pipeline is created.
   await page.route('**/api/backend/pipelines', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'The request conflicts with an existing resource.' }) })
     : route.continue());
   await page.goto('/pipelines');
-  await page.getByLabel('Name').fill(`Form pipeline ${Date.now()}`);
+  const stamp = Date.now();
+  await page.getByLabel('Name').fill(`Form pipeline ${stamp}`);
+  await expect(page.getByLabel('Pipeline slug')).toHaveValue(`form-pipeline-${stamp}`);
   await page.getByRole('button', { name: /WebP delivery/ }).click();
-  await expect(page.getByLabel('Pipeline slug')).toBeDisabled();
-  await expect(page.getByLabel('Pipeline slug')).toHaveValue('my-pipeline');
+  await expect(page.getByLabel('Pipeline slug')).toBeEnabled();
+
+  await page.getByLabel('Pipeline slug').fill('Custom Slug');
+  await expect(page.getByLabel('Pipeline slug')).toHaveValue('custom-slug');
+  await page.getByLabel('Name').fill(`Renamed pipeline ${stamp}`);
+  await expect(page.getByLabel('Pipeline slug')).toHaveValue('custom-slug');
+  await page.getByRole('button', { name: 'JSON', exact: true }).click();
+  expect(JSON.parse(await page.getByLabel('Canonical pipeline JSON').inputValue())).toMatchObject({ slug: 'custom-slug' });
+  await page.getByRole('button', { name: 'Form', exact: true }).click();
+
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'The request conflicts with an existing resource.' })).toBeVisible();
   await expect(page.getByText('Unsaved changes. Save and validate before publishing.')).toBeVisible();
   expect(await stepIds(page)).toEqual(['step-1', 'step-2']);
+});
+
+test('the slug of a new pipeline steps aside for one that already exists', async ({ page, seed }) => {
+  await page.goto('/pipelines');
+  await expect(page.getByRole('button', { name: new RegExp(seed.pipelineName) })).toBeVisible();
+  await page.getByLabel('Name').fill(seed.pipelineSlug);
+  await expect(page.getByLabel('Pipeline slug')).toHaveValue(`${seed.pipelineSlug}-2`);
 });
 
 test('"New pipeline" resets the editor after a pipeline was opened', async ({ page, seed }) => {
