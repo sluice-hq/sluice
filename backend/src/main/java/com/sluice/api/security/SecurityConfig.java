@@ -26,7 +26,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -62,7 +61,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         JwtAuthenticationFilter jwtAuthFilter = new JwtAuthenticationFilter(
                 jwtService, userRepository, requireVerifiedEmail);
-        ApiKeyAuthenticationFilter apiKeyAuthFilter = new ApiKeyAuthenticationFilter(apiKeyRepository);
+        ApiKeyAuthenticationFilter apiKeyAuthFilter = new ApiKeyAuthenticationFilter(apiKeyRepository, requireVerifiedEmail);
         
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -117,10 +116,7 @@ public class SecurityConfig {
 
     private void writeProblem(HttpServletResponse response, HttpStatus status, String detail, String code)
             throws java.io.IOException {
-        response.setStatus(status.value());
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write("{\"status\":" + status.value()
-                + ",\"detail\":\"" + detail + "\",\"code\":\"" + code + "\"}");
+        SecurityProblems.write(response, status, detail, code);
     }
 
     @Bean

@@ -1,12 +1,14 @@
 package com.sluice.api.security;
 
-import com.sluice.api.auth.domain.ApiKey;
 import com.sluice.api.auth.domain.ProjectContext;
 import com.sluice.api.auth.repository.ApiKeyRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -19,11 +21,18 @@ import java.time.temporal.ChronoUnit;
 
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthenticationFilter.class);
     private static final String API_KEY_HEADER = "X-API-Key";
     private final ApiKeyRepository apiKeyRepository;
+    private final boolean requireVerifiedEmail;
 
     public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository) {
+        this(apiKeyRepository, false);
+    }
+
+    public ApiKeyAuthenticationFilter(ApiKeyRepository apiKeyRepository, boolean requireVerifiedEmail) {
         this.apiKeyRepository = apiKeyRepository;
+        this.requireVerifiedEmail = requireVerifiedEmail;
     }
 
     @Override
@@ -34,10 +43,21 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
         if (apiKey != null && apiKey.startsWith("sl_live_")) {
             String keyHash = ApiKeyHasher.sha256(apiKey);
-            Optional<ApiKey> validKey = apiKeyRepository.findByKeyHashAndRevokedAtIsNull(keyHash);
+            Optional<ApiKeyRepository.AuthenticationSnapshot> validKey =
+                    apiKeyRepository.findActiveForAuthentication(keyHash);
 
             if (validKey.isPresent()) {
-                ApiKey key = validKey.get();
+                ApiKeyRepository.AuthenticationSnapshot key = validKey.get();
+                if (requireVerifiedEmail && key.getOwnerUnverified()) {
+                    // Keys minted before verification was enforced could belong to a squatter's project. Same problem
+                    // shape as an unverified session, and the request stops here so it never authenticates.
+                    log.info("api_key_refused reason=owner_email_unverified keyId={} projectId={}",
+                            key.getId(), key.getProjectId());
+                    SecurityProblems.write(response, HttpStatus.FORBIDDEN,
+                            "Verify the project owner's email address to use this API key.",
+                            "email_verification_required");
+                    return;
+                }
                 ProjectContext context = new ProjectContext(key.getProjectId(), null, true);
                 
                 UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(

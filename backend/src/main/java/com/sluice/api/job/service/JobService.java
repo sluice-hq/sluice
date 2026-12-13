@@ -24,6 +24,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 @Service
 public class JobService {
+    /** Attempts a run gets in total, shared by the worker and by recovery of interrupted runs. */
+    public static final int MAX_ATTEMPTS = 3;
+
+    /** True when a run that has already been retried {@code retryCount} times must not be retried again. */
+    public static boolean retriesExhausted(int retryCount) {
+        return retryCount + 1 >= MAX_ATTEMPTS;
+    }
 
     private final JobRepository jobRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -255,19 +262,48 @@ public class JobService {
         return savedJob;
     }
 
+    /** Run ids whose retry delay has passed. Unlocked; {@link #requeueDueRetry} takes the lock per run. */
+    @Transactional(readOnly = true)
+    public java.util.List<UUID> findDueRetryIds(int batchSize) {
+        return jobRepository.findDueRetryIds(Instant.now(),
+                org.springframework.data.domain.PageRequest.of(0, batchSize));
+    }
+
+    /**
+     * Requeues one due retry in its own transaction under {@code FOR UPDATE SKIP LOCKED}. Returns false when
+     * another instance holds the row or already moved the run on.
+     */
     @Transactional
-    public int requeueDueRetries(int batchSize) {
-        java.util.List<Job> due = jobRepository.findByStatusAndNextRetryAtBeforeOrderByNextRetryAtAsc(
-                JobStatus.RETRY_WAIT, Instant.now(), org.springframework.data.domain.PageRequest.of(0, batchSize));
-        for (Job job : due) {
-            job.setStatus(JobStatus.QUEUED);
-            job.setQueuedAt(Instant.now());
-            job.setNextRetryAt(null);
-            Job saved = jobRepository.save(job);
-            if (outbox != null) outbox.createRunQueuedEvent(saved);
-            publish(saved);
+    public boolean requeueDueRetry(UUID id) {
+        Instant now = Instant.now();
+        Optional<Job> locked = jobRepository.lockDueRetry(id, now);
+        if (locked.isEmpty()) return false;
+        Job job = locked.get();
+        job.setStatus(JobStatus.QUEUED);
+        job.setQueuedAt(now);
+        job.setNextRetryAt(null);
+        Job saved = jobRepository.save(job);
+        if (outbox != null) outbox.createRunQueuedEvent(saved);
+        publish(saved);
+        return true;
+    }
+
+    /**
+     * Recovers a run whose worker never reported back. It is retried like a worker failure, and once the shared
+     * attempt limit is reached it fails permanently instead of looping. Returns empty when the run is no longer
+     * a stale RUNNING run, because it finished or another instance recovered it first.
+     */
+    @Transactional
+    public Optional<JobStatus> recoverInterruptedRun(UUID id, Instant staleBefore) {
+        Job job = jobRepository.findById(id).orElse(null);
+        if (job == null || job.getStatus() != JobStatus.RUNNING || !job.getUpdatedAt().isBefore(staleBefore)) {
+            return Optional.empty();
         }
-        return due.size();
+        if (retriesExhausted(job.getRetryCount())) {
+            return Optional.of(failJobSystem(id, "retry_exhausted", "Processing retry limit was reached").getStatus());
+        }
+        scheduleRetry(id, "worker_interrupted", "Worker execution was interrupted", java.time.Duration.ZERO);
+        return Optional.of(JobStatus.RETRY_WAIT);
     }
 
     private void completeAttempt(Job job, String status, String code, String message, boolean transientFailure) {

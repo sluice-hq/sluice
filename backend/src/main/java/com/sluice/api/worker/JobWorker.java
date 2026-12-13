@@ -11,7 +11,9 @@ import com.sluice.api.pipeline.Pipeline;
 import com.sluice.api.pipeline.PipelineEngine;
 import com.sluice.api.pipeline.PipelineResolver;
 import com.sluice.api.pipeline.ProcessingContext;
+import com.sluice.api.pipeline.ProcessorDisabledException;
 import com.sluice.api.pipeline.domain.PipelineVersion;
+import com.sluice.api.pipeline.image.InvalidMediaException;
 import com.sluice.api.pipeline.repository.PipelineVersionRepository;
 import com.sluice.api.storage.StorageService;
 import org.springframework.stereotype.Service;
@@ -134,6 +136,7 @@ public class JobWorker {
             PipelineVersion pipelineVersion = pipelineVersionRepository.findById(pipelineVersionId)
                     .orElseThrow(() -> new RuntimeException("PipelineVersion not found: " + pipelineVersionId));
             
+            pipelineResolver.requireEnabledForProject(job.getProjectId(), pipelineVersion.getDefinition());
             Pipeline pipeline = pipelineResolver.resolve(pipelineVersion.getDefinition());
 
             // Create processing context and run pipeline
@@ -229,8 +232,9 @@ public class JobWorker {
                 throw e;
             }
             if (isPermanent(e)) {
-                jobService.failJobSystem(message.getJobId(), errorCode(e), "Processing failed permanently");
-            } else if (claimedJob.getRetryCount() + 1 >= 3) {
+                jobService.failJobSystem(message.getJobId(), errorCode(e), e instanceof ProcessorDisabledException
+                        ? "A processor used by this pipeline is disabled" : "Processing failed permanently");
+            } else if (JobService.retriesExhausted(claimedJob.getRetryCount())) {
                 jobService.failJobSystem(message.getJobId(), "retry_exhausted", "Processing retry limit was reached");
             } else {
                 long seconds = 1L << claimedJob.getRetryCount();
@@ -249,13 +253,25 @@ public class JobWorker {
     }
 
     private boolean isPermanent(Exception exception) {
-        return exception instanceof PermanentProcessingException || exception instanceof IllegalArgumentException;
+        return exception instanceof PermanentProcessingException || exception instanceof IllegalArgumentException
+                || exception instanceof ProcessorDisabledException || isUndecodableMedia(exception);
     }
 
     private static String errorCode(Exception exception) {
         if (exception instanceof PermanentProcessingException permanent) return permanent.getCode();
+        if (exception instanceof ProcessorDisabledException) return "processor_disabled";
+        // Before the generic checks: an undecodable file is an IOException from the codec, not from storage.
+        if (isUndecodableMedia(exception)) return "invalid_media";
         if (exception instanceof IllegalArgumentException) return "invalid_processing_input";
         if (exception instanceof java.io.IOException) return "storage_unavailable";
         return "processor_transient_failure";
+    }
+
+    /**
+     * Bytes the image codecs cannot decode will never decode on a retry. Storage downloads fail before any codec
+     * runs, so an {@link javax.imageio.IIOException} reaching the worker always came from decoding the file.
+     */
+    private static boolean isUndecodableMedia(Exception exception) {
+        return exception instanceof InvalidMediaException || exception instanceof javax.imageio.IIOException;
     }
 }

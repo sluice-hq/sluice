@@ -23,23 +23,88 @@ import static org.mockito.Mockito.*;
 
 class JobServiceDurabilityTest {
     @Test
-    void requeueingADueRetryCreatesANewQueueOutboxEvent() {
+    void requeueingADueRetryLocksTheRunAndCreatesANewQueueOutboxEvent() {
         Job retry = new Job(UUID.randomUUID(), UUID.randomUUID(), JobStatus.RETRY_WAIT,
                 Instant.now(), Instant.now(), UUID.randomUUID());
         retry.setNextRetryAt(Instant.now().minus(1, ChronoUnit.SECONDS));
         JobRepository jobs = mock(JobRepository.class);
         OutboxService outbox = mock(OutboxService.class);
-        when(jobs.findByStatusAndNextRetryAtBeforeOrderByNextRetryAtAsc(
-                eq(JobStatus.RETRY_WAIT), any(), any())).thenReturn(List.of(retry));
+        when(jobs.lockDueRetry(eq(retry.getId()), any())).thenReturn(Optional.of(retry));
         when(jobs.save(retry)).thenReturn(retry);
         JobService service = new JobService(jobs, mock(ApplicationEventPublisher.class),
                 mock(PipelineService.class), mock(AssetRepository.class),
                 mock(RunAttemptRepository.class), outbox);
 
-        assertEquals(1, service.requeueDueRetries(25));
+        assertTrue(service.requeueDueRetry(retry.getId()));
         assertEquals(JobStatus.QUEUED, retry.getStatus());
         assertNull(retry.getNextRetryAt());
         verify(outbox).createRunQueuedEvent(retry);
+    }
+
+    @Test
+    void aRetryAnotherInstanceHoldsOrAlreadyMovedOnIsLeftAlone() {
+        UUID id = UUID.randomUUID();
+        JobRepository jobs = mock(JobRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        when(jobs.lockDueRetry(eq(id), any())).thenReturn(Optional.empty());
+
+        assertFalse(new JobService(jobs, mock(ApplicationEventPublisher.class), mock(PipelineService.class),
+                mock(AssetRepository.class), mock(RunAttemptRepository.class), outbox).requeueDueRetry(id));
+        verify(jobs, never()).save(any());
+        verifyNoInteractions(outbox);
+    }
+
+    @Test
+    void anInterruptedRunWithAttemptsLeftIsScheduledForRetry() {
+        Job running = stale(0);
+        JobRepository jobs = mock(JobRepository.class);
+        when(jobs.findById(running.getId())).thenReturn(Optional.of(running));
+        when(jobs.save(running)).thenReturn(running);
+
+        Optional<JobStatus> outcome = service(jobs, mock(RunAttemptRepository.class))
+                .recoverInterruptedRun(running.getId(), Instant.now());
+
+        assertEquals(Optional.of(JobStatus.RETRY_WAIT), outcome);
+        assertEquals(1, running.getRetryCount());
+        assertEquals("worker_interrupted", running.getErrorCode());
+    }
+
+    @Test
+    void anInterruptedRunThatUsedAllAttemptsFailsWithRetryExhausted() {
+        Job running = stale(JobService.MAX_ATTEMPTS - 1);
+        JobRepository jobs = mock(JobRepository.class);
+        when(jobs.findById(running.getId())).thenReturn(Optional.of(running));
+        when(jobs.save(running)).thenReturn(running);
+
+        Optional<JobStatus> outcome = service(jobs, mock(RunAttemptRepository.class))
+                .recoverInterruptedRun(running.getId(), Instant.now());
+
+        assertEquals(Optional.of(JobStatus.FAILED), outcome);
+        assertEquals("retry_exhausted", running.getErrorCode());
+        assertNull(running.getNextRetryAt());
+    }
+
+    @Test
+    void aRunThatFinishedOrWasTouchedSinceTheScanIsNotRecovered() {
+        Job fresh = stale(0);
+        Job completed = new Job(UUID.randomUUID(), UUID.randomUUID(), JobStatus.COMPLETED,
+                Instant.now().minusSeconds(7200), Instant.now().minusSeconds(7200), UUID.randomUUID());
+        JobRepository jobs = mock(JobRepository.class);
+        when(jobs.findById(fresh.getId())).thenReturn(Optional.of(fresh));
+        when(jobs.findById(completed.getId())).thenReturn(Optional.of(completed));
+        JobService service = service(jobs, mock(RunAttemptRepository.class));
+
+        assertTrue(service.recoverInterruptedRun(fresh.getId(), Instant.now().minusSeconds(7200)).isEmpty());
+        assertTrue(service.recoverInterruptedRun(completed.getId(), Instant.now()).isEmpty());
+        verify(jobs, never()).save(any());
+    }
+
+    private static Job stale(int retryCount) {
+        Instant claimed = Instant.now().minusSeconds(3600);
+        Job running = new Job(UUID.randomUUID(), UUID.randomUUID(), JobStatus.RUNNING,
+                claimed, claimed, UUID.randomUUID());
+        running.setRetryCount(retryCount);
+        return running;
     }
 
     @Test

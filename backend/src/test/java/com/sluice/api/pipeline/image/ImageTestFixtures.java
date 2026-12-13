@@ -23,6 +23,73 @@ public final class ImageTestFixtures {
         return out.toByteArray();
     }
 
+    /** Source quadrant colours of {@link #quadrantJpeg}: top-left, top-right, bottom-left, bottom-right. */
+    public static final int[] QUADRANT_COLORS = {0xE02020, 0x20C020, 0x2020E0, 0xE0E020};
+
+    /**
+     * A JPEG of four flat quadrants (red, green, blue, yellow) that carries an EXIF orientation. The pixels are
+     * stored unrotated, exactly like a phone photo, so a reader must apply the tag to display it upright.
+     * An orientation of 0 writes no EXIF segment.
+     */
+    public static byte[] quadrantJpeg(int width, int height, int orientation) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int quadrant = (y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1);
+                image.setRGB(x, y, QUADRANT_COLORS[quadrant]);
+            }
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "jpg", out);
+        byte[] jpeg = out.toByteArray();
+        if (orientation == 0) return jpeg;
+        byte[] tiff = ByteBuffer.allocate(26)
+                .put((byte) 'M').put((byte) 'M').putShort((short) 42).putInt(8)
+                .putShort((short) 1)
+                .putShort((short) 0x0112).putShort((short) 3).putInt(1)
+                .putShort((short) orientation).putShort((short) 0)
+                .putInt(0)
+                .array();
+        byte[] payload = new byte[6 + tiff.length];
+        System.arraycopy(new byte[] {'E', 'x', 'i', 'f', 0, 0}, 0, payload, 0, 6);
+        System.arraycopy(tiff, 0, payload, 6, tiff.length);
+        ByteArrayOutputStream withExif = new ByteArrayOutputStream();
+        withExif.write(jpeg, 0, 2);
+        withExif.write(0xFF);
+        withExif.write(0xE1);
+        withExif.write((payload.length + 2) >>> 8);
+        withExif.write((payload.length + 2) & 0xFF);
+        withExif.write(payload);
+        // Phones write Exif straight after SOI with no JFIF segment; ImageIO writes JFIF, so drop it.
+        int rest = 2;
+        if ((jpeg[2] & 0xFF) == 0xFF && (jpeg[3] & 0xFF) == 0xE0) {
+            rest = 4 + (((jpeg[4] & 0xFF) << 8) | (jpeg[5] & 0xFF));
+        }
+        withExif.write(jpeg, rest, jpeg.length - rest);
+        return withExif.toByteArray();
+    }
+
+    /** A noisy JPEG cut short, so the decoder runs out of data part way through the image. */
+    public static byte[] truncatedJpeg() throws IOException {
+        BufferedImage image = new BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB);
+        java.util.Random random = new java.util.Random(7);
+        for (int y = 0; y < 120; y++) {
+            for (int x = 0; x < 120; x++) image.setRGB(x, y, random.nextInt(0x1000000));
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "jpg", out);
+        byte[] full = out.toByteArray();
+        return java.util.Arrays.copyOf(full, full.length / 2);
+    }
+
+    /** Bytes that are not any image format. */
+    public static byte[] randomBytes(int length) {
+        byte[] bytes = new byte[length];
+        new java.util.Random(11).nextBytes(bytes);
+        bytes[0] = 0x00;
+        return bytes;
+    }
+
     /** A structurally valid PNG whose IHDR declares the given size but whose pixel data is a few bytes. */
     public static byte[] pngDeclaring(int width, int height) throws IOException {
         byte[] scanline = new byte[] {0, 0};

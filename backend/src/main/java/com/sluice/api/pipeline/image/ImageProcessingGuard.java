@@ -10,6 +10,7 @@ import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
+import javax.imageio.event.IIOReadWarningListener;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageInputStreamImpl;
 import java.awt.image.BufferedImage;
@@ -62,27 +63,39 @@ public class ImageProcessingGuard {
                 input = resource.getInputStream();
                 imageInput = ImageIO.createImageInputStream(input);
             }
-            if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
+            if (imageInput == null) throw new InvalidMediaException("Image input cannot be inspected");
             Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
-            if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
+            if (!readers.hasNext()) throw new InvalidMediaException("Image input is not a supported image");
             ImageReader reader = readers.next();
+            TruncationWatcher truncation = new TruncationWatcher();
+            reader.addIIOReadWarningListener(truncation);
+            BufferedImage image;
             try {
                 reader.setInput(imageInput, false, true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 validateDimensions(width, height);
                 int frameCount = reader.getNumImages(true);
-                if (frameCount > 1) throw new IllegalArgumentException("Animated images are not supported");
-                BufferedImage image = reader.read(0);
-                if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
-                checkTime(started);
-                return new DecodedImage(image, width, height, inputBytes, contentType(context));
-            } catch (IIOException exception) {
-                // Codec-level failures mean the bytes are corrupt: a permanent failure, not a retryable I/O error.
-                throw new IllegalArgumentException("Image input cannot be decoded");
+                if (frameCount > 1) throw new InvalidMediaException("Animated images are not supported");
+                int orientation = ImageOrientation.read(reader, imageInput);
+                image = reader.read(0);
+                if (image == null) throw new InvalidMediaException("Image input cannot be decoded");
+                // The JDK JPEG reader returns a half-grey image with only a warning when the data stops early.
+                if (truncation.truncated) throw new InvalidMediaException("Image input cannot be decoded");
+                if (orientation != ImageOrientation.NORMAL) {
+                    image = ImageOrientation.apply(image, orientation);
+                }
+            } catch (ImageLimitExceededException | InvalidMediaException exception) {
+                throw exception;
+            } catch (IOException | RuntimeException exception) {
+                // Codec-level failures (including a premature end of file, which is an EOFException rather than an
+                // IIOException) mean the bytes are corrupt: a permanent failure, not a retryable storage error.
+                throw new InvalidMediaException("Image input cannot be decoded");
             } finally {
                 reader.dispose();
             }
+            checkTime(started);
+            return new DecodedImage(image, image.getWidth(), image.getHeight(), inputBytes, contentType(context));
         } finally {
             try {
                 if (imageInput != null) imageInput.close();
@@ -101,7 +114,7 @@ public class ImageProcessingGuard {
         try (ImageInputStream imageInput = ImageIO.createImageInputStream(input)) {
             return inspectStream(imageInput);
         } catch (IOException exception) {
-            throw new IllegalArgumentException("Image input cannot be inspected");
+            throw new InvalidMediaException("Image input cannot be inspected");
         }
     }
 
@@ -110,14 +123,14 @@ public class ImageProcessingGuard {
         try (ImageInputStream imageInput = new UnknownLengthFileImageInputStream(file)) {
             return inspectStream(imageInput);
         } catch (IOException exception) {
-            throw new IllegalArgumentException("Image input cannot be inspected");
+            throw new InvalidMediaException("Image input cannot be inspected");
         }
     }
 
     private ImageProbe inspectStream(ImageInputStream imageInput) throws IOException {
-        if (imageInput == null) throw new IllegalArgumentException("Image input cannot be inspected");
+        if (imageInput == null) throw new InvalidMediaException("Image input cannot be inspected");
         Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
-        if (!readers.hasNext()) throw new IllegalArgumentException("Image input is not a supported image");
+        if (!readers.hasNext()) throw new InvalidMediaException("Image input is not a supported image");
         ImageReader reader = readers.next();
         try {
             int width;
@@ -127,9 +140,10 @@ public class ImageProcessingGuard {
                 width = reader.getWidth(0);
                 height = reader.getHeight(0);
             } catch (IOException | RuntimeException exception) {
-                throw new IllegalArgumentException("Image input cannot be inspected");
+                throw new InvalidMediaException("Image input cannot be inspected");
             }
             validateDimensions(width, height);
+            boolean displaysSideways = ImageOrientation.swapsDimensions(ImageOrientation.read(reader, imageInput));
             int step = (int) Math.max(1, Math.ceil(Math.sqrt((double) width * height / PROBE_TARGET_PIXELS)));
             ImageReadParam param = reader.getDefaultReadParam();
             param.setSourceSubsampling(step, step, 0, 0);
@@ -137,9 +151,13 @@ public class ImageProcessingGuard {
             try {
                 image = reader.read(0, param);
             } catch (IOException | RuntimeException exception) {
-                throw new IllegalArgumentException("Image input cannot be decoded");
+                throw new InvalidMediaException("Image input cannot be decoded");
             }
-            if (image == null) throw new IllegalArgumentException("Image input cannot be decoded");
+            if (image == null) throw new InvalidMediaException("Image input cannot be decoded");
+            // Report the dimensions the image displays at, so they match what the processors produce.
+            if (displaysSideways) {
+                return new ImageProbe(height, width, reader.getFormatName());
+            }
             return new ImageProbe(width, height, reader.getFormatName());
         } finally {
             reader.dispose();
@@ -217,6 +235,18 @@ public class ImageProcessingGuard {
         public void close() throws IOException {
             super.close();
             file.close();
+        }
+    }
+
+    /** Flags a premature end of data, which the JDK JPEG reader reports as a warning instead of failing. */
+    private static final class TruncationWatcher implements IIOReadWarningListener {
+        private boolean truncated;
+
+        @Override
+        public void warningOccurred(ImageReader source, String warning) {
+            if (warning != null && warning.toLowerCase(java.util.Locale.ROOT).contains("premature end")) {
+                truncated = true;
+            }
         }
     }
 

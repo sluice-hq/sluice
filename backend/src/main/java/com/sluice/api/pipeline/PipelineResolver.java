@@ -3,6 +3,7 @@ package com.sluice.api.pipeline;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sluice.api.pipeline.catalog.domain.ProcessorVersion;
 import com.sluice.api.pipeline.catalog.repository.ProcessorVersionRepository;
+import com.sluice.api.pipeline.catalog.service.ProcessorEnablementService;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -13,15 +14,35 @@ public class PipelineResolver {
     
     private final ProcessorRegistry processorRegistry;
     private final ProcessorVersionRepository processorVersions;
+    private final ProcessorEnablementService enablements;
 
     public PipelineResolver(ProcessorRegistry processorRegistry) {
-        this(processorRegistry, null);
+        this(processorRegistry, null, null);
+    }
+
+    public PipelineResolver(ProcessorRegistry processorRegistry, ProcessorVersionRepository processorVersions) {
+        this(processorRegistry, processorVersions, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public PipelineResolver(ProcessorRegistry processorRegistry, ProcessorVersionRepository processorVersions) {
+    public PipelineResolver(ProcessorRegistry processorRegistry, ProcessorVersionRepository processorVersions,
+                            ProcessorEnablementService enablements) {
         this.processorRegistry = processorRegistry;
         this.processorVersions = processorVersions;
+        this.enablements = enablements;
+    }
+
+    /**
+     * Refuses a pipeline that uses a release the project no longer has enabled. Authoring checks enablement when a
+     * version is published, but a release can be switched off between queueing a run and running it.
+     */
+    public void requireEnabledForProject(java.util.UUID projectId, JsonNode definition) {
+        if (enablements == null || projectId == null) return;
+        java.util.List<String> unavailable = enablements.findUnavailableReleases(projectId, definition);
+        if (!unavailable.isEmpty()) {
+            throw new ProcessorDisabledException("Processor release is not enabled for the project: "
+                    + String.join(", ", unavailable));
+        }
     }
 
     public Pipeline resolve(JsonNode definition) {
@@ -44,7 +65,7 @@ public class PipelineResolver {
                     globallyDisabled = persisted != null && "DISABLED".equals(persisted.getLifecycleStatus());
                 }
                 if (globallyDisabled) {
-                    throw new IllegalStateException("Processor release is globally disabled: "
+                    throw new ProcessorDisabledException("Processor release is globally disabled: "
                             + processor.getManifest().key());
                 }
                 steps.add(new ConfiguredStep(stepId, processor, config));

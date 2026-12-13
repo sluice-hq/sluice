@@ -76,6 +76,32 @@ class ProjectProcessorReleaseEnablementRepositoryTests {
     }
 
     @Test
+    @Transactional
+    void runTimeCheckReportsReleasesThatAreNoLongerEnabledForTheProject() throws Exception {
+        Instant now = Instant.now();
+        Project project = projectRepository.save(new Project(UUID.randomUUID(), "Switched off", now));
+        var webp = processorVersionRepository.findByDefinitionSlugAndSemanticVersion("webp", "2.0.0").orElseThrow();
+        var resize = processorVersionRepository.findByDefinitionSlugAndSemanticVersion("resize", "2.0.0").orElseThrow();
+        enablementRepository.insertIfAbsent(UUID.randomUUID(), project.getId(), webp.getId(), now, now);
+        enablementRepository.insertIfAbsent(UUID.randomUUID(), project.getId(), resize.getId(), now, now);
+        var definition = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                {"steps":[{"id":"a","processor":"resize","version":"2.0.0"},
+                          {"id":"b","processor":"webp","version":"2.0.0"},
+                          {"id":"c","processor":"webp","version":"2.0.0"}]}
+                """);
+
+        assertTrue(enablementService.findUnavailableReleases(project.getId(), definition).isEmpty());
+
+        enablementRepository.deleteByProject_IdAndProcessorVersion_Definition_SlugAndProcessorVersion_SemanticVersion(
+                project.getId(), "webp", "2.0.0");
+
+        assertEquals(java.util.List.of("webp@2.0.0"),
+                enablementService.findUnavailableReleases(project.getId(), definition));
+        assertEquals(java.util.List.of("resize@2.0.0", "webp@2.0.0"),
+                enablementService.findUnavailableReleases(UUID.randomUUID(), definition));
+    }
+
+    @Test
     void concurrentEnableRequestsAreIdempotentAndReturnLoadedState() throws Exception {
         Instant now = Instant.now();
         User owner = userRepository.save(new User(UUID.randomUUID(),
